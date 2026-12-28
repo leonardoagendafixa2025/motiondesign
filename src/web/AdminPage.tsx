@@ -116,6 +116,43 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     ...initialConfig,
     durationInSeconds: Math.min(MAX_DURATION_SEC, initialConfig.durationInSeconds),
   }));
+  const [appliedConfig, setAppliedConfig] = useState<FlyerConfig>(() => ({
+    ...initialConfig,
+    durationInSeconds: Math.min(MAX_DURATION_SEC, initialConfig.durationInSeconds),
+  }));
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [previewAutoPlay, setPreviewAutoPlay] = useState(false);
+
+  const hasPendingChanges =
+    JSON.stringify(config) !== JSON.stringify(appliedConfig);
+
+  // Quando sobe uma arte nova ou carrega exemplo, atualiza o player na hora
+  useEffect(() => {
+    if (config.originalSrc !== appliedConfig.originalSrc) {
+      setAppliedConfig({
+        ...config,
+        durationInSeconds: Math.min(MAX_DURATION_SEC, config.durationInSeconds),
+      });
+      setPreviewVersion(0);
+      setPreviewAutoPlay(false);
+    }
+  }, [config.originalSrc]);
+
+  const handleGeneratePreview = () => {
+    const safeCfg: FlyerConfig = {
+      ...config,
+      durationInSeconds: Math.min(MAX_DURATION_SEC, config.durationInSeconds),
+    };
+    setAppliedConfig(safeCfg);
+    setPreviewAutoPlay(true);
+    setPreviewVersion((v) => v + 1);
+    if (window.innerWidth < 1024) {
+      document.getElementById('video-preview')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }
+  };
   const [serverReady, setServerReady] = useState<boolean>(false);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -779,30 +816,79 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       {/* Estúdio limpo em 2 colunas: Abas à esquerda (1 foco por vez) + Prévia grande à direita */}
       <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
         {/* Player ao vivo (sempre no topo no celular, grande e centralizado no desktop!) */}
-        <section className="order-1 lg:order-2 lg:col-span-7 flex flex-col items-center justify-center w-full min-w-0 lg:sticky lg:top-20">
+        <section
+          id="video-preview"
+          className="order-1 lg:order-2 lg:col-span-7 flex flex-col items-center justify-center w-full min-w-0 lg:sticky lg:top-20"
+        >
           <div className="w-full max-w-[400px] sm:max-w-[420px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)] transition-all duration-300">
             <div
               className="rounded-[26px] overflow-hidden bg-black transition-all duration-300"
-              style={{ aspectRatio: `${config.width} / ${config.height}` }}
+              style={{
+                aspectRatio: `${appliedConfig.width} / ${appliedConfig.height}`,
+              }}
             >
               <Player
-                key={`${config.originalSrc}-${durationSec}-${config.mode}-${config.width}x${config.height}`}
+                key={`${appliedConfig.originalSrc}-${appliedConfig.durationInSeconds}-${appliedConfig.mode}-${appliedConfig.width}x${appliedConfig.height}-${previewVersion}`}
                 component={FlyerComposition}
-                inputProps={{ config: { ...config, durationInSeconds: durationSec } }}
-                durationInFrames={durationFrames}
-                initialFrame={Math.max(0, Math.round(durationFrames * 0.92))}
-                fps={config.fps}
-                compositionWidth={config.width}
-                compositionHeight={config.height}
+                inputProps={{
+                  config: {
+                    ...appliedConfig,
+                    durationInSeconds: Math.min(
+                      MAX_DURATION_SEC,
+                      appliedConfig.durationInSeconds
+                    ),
+                  },
+                }}
+                durationInFrames={Math.max(
+                  30,
+                  Math.round(
+                    Math.min(MAX_DURATION_SEC, appliedConfig.durationInSeconds) *
+                      appliedConfig.fps
+                  )
+                )}
+                initialFrame={
+                  previewVersion === 0
+                    ? Math.max(
+                        0,
+                        Math.round(
+                          Math.min(
+                            MAX_DURATION_SEC,
+                            appliedConfig.durationInSeconds
+                          ) *
+                            appliedConfig.fps *
+                            0.92
+                        )
+                      )
+                    : 0
+                }
+                fps={appliedConfig.fps}
+                compositionWidth={appliedConfig.width}
+                compositionHeight={appliedConfig.height}
                 style={{ width: '100%', height: '100%' }}
                 controls
+                autoPlay={previewAutoPlay}
                 loop
                 acknowledgeRemotionLicense
               />
             </div>
             <div className="mt-2.5 px-2 flex items-center justify-between text-[11px] font-semibold text-zinc-400">
-              <span>{config.width === 1080 && config.height === 1350 ? 'Feed (4:5)' : 'Stories / Reels (9:16)'}</span>
-              <span>{durationSec} s · {ANIMATION_PRESETS[config.preset || 'impact']?.label || 'Impacto'}</span>
+              <span>
+                {appliedConfig.width === 1080 && appliedConfig.height === 1350
+                  ? 'Feed (4:5)'
+                  : 'Stories / Reels (9:16)'}
+              </span>
+              {hasPendingChanges ? (
+                <span className="text-orange-400 inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse" />
+                  Clique em Gerar vídeo
+                </span>
+              ) : (
+                <span>
+                  {Math.min(MAX_DURATION_SEC, appliedConfig.durationInSeconds)} s ·{' '}
+                  {ANIMATION_PRESETS[appliedConfig.preset || 'impact']?.label ||
+                    'Impacto'}
+                </span>
+              )}
             </div>
           </div>
         </section>
@@ -1519,22 +1605,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
             <button
               type="button"
-              onClick={handleExport}
-              disabled={renderProgress !== null}
-              aria-label="Gerar e baixar vídeo MP4"
-              className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-5 min-h-[50px] rounded-2xl bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_32px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-extrabold text-sm transition-all active:scale-[0.98]"
+              onClick={handleGeneratePreview}
+              aria-label="Gerar prévia do vídeo com os efeitos escolhidos"
+              className={`flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-5 min-h-[50px] rounded-2xl font-extrabold text-sm transition-all active:scale-[0.98] ${
+                hasPendingChanges
+                  ? 'bg-gradient-to-r from-orange-500 to-rose-600 text-white shadow-[0_0_32px_rgba(249,115,22,0.55)] ring-2 ring-orange-300/60'
+                  : 'bg-gradient-to-r from-orange-500/90 to-rose-600/90 hover:shadow-[0_0_28px_rgba(249,115,22,0.45)] text-white'
+              }`}
             >
-              {renderProgress !== null ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Gerando vídeo… {renderProgress}%</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  <span>Gerar e baixar vídeo</span>
-                </>
-              )}
+              <Sparkles className="w-4 h-4" />
+              <span>
+                {hasPendingChanges ? 'Gerar vídeo (ver mudanças)' : 'Gerar vídeo'}
+              </span>
             </button>
           </div>
         </section>
