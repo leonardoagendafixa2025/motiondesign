@@ -13,18 +13,26 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  Lock,
   Music,
   Pause,
   Play,
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { FlyerComposition } from '../FlyerComposition';
 import type { EnterDirection, FlyerConfig, FlyerLayer, LayerRole } from '../types';
 import { parsePsdInBrowser } from './browserPsd';
 import { renderVideoInBrowser } from './browserRender';
 import { MUSIC_GALLERY, type MusicTrack } from './musicGallery';
+import {
+  consumeQuota,
+  createInfinitePayCheckout,
+  fetchQuota,
+  type QuotaState,
+} from './quotaClient';
 
 interface AdminPageProps {
   initialConfig: FlyerConfig;
@@ -76,6 +84,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     url: string;
     filename: string;
   } | null>(null);
+
+  const [quota, setQuota] = useState<QuotaState>({
+    freeAvailable: true,
+    paidCredits: 0,
+    canExport: true,
+  });
+  const [payModalOpen, setPayModalOpen] = useState(false);
+  const [payLoading, setPayLoading] = useState(false);
 
   const psdInputRef = useRef<HTMLInputElement>(null);
   const pngInputRef = useRef<HTMLInputElement>(null);
@@ -131,6 +147,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setServerReady(Boolean(d?.ok)))
       .catch(() => setServerReady(false));
+    fetchQuota().then(setQuota);
   }, []);
 
   const handleLoadExample = useCallback(() => {
@@ -278,10 +295,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }));
   };
 
-  // Gera e baixa o vídeo 100% no navegador (funciona na Vercel, grátis, limite 12 s!)
+  // Gera e baixa o vídeo 100% no navegador (1 grátis, depois R$ 2,00 via InfinitePay!)
   const handleExport = async () => {
     setErrorMsg(null);
     setDownloadItem(null);
+
+    // Verifica e consome cota (IP + aparelho no servidor)
+    const check = await consumeQuota();
+    setQuota(check.state);
+    if (!check.ok) {
+      setPayModalOpen(true);
+      return;
+    }
+
     setRenderProgress(1);
     try {
       const safeConfig: FlyerConfig = {
@@ -294,7 +320,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const url = URL.createObjectURL(result.blob);
       setDownloadItem({ url, filename: result.filename });
 
-      // Dispara download automático
       const a = document.createElement('a');
       a.href = url;
       a.download = result.filename;
@@ -307,6 +332,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       );
     } finally {
       setRenderProgress(null);
+    }
+  };
+
+  const handlePayNow = async () => {
+    setPayLoading(true);
+    setErrorMsg(null);
+    try {
+      const url = await createInfinitePayCheckout();
+      window.location.href = url;
+    } catch (e) {
+      setErrorMsg(
+        e instanceof Error
+          ? e.message
+          : 'Não foi possível abrir o pagamento agora.'
+      );
+      setPayLoading(false);
     }
   };
 
@@ -344,23 +385,41 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={handleExport}
-          disabled={renderProgress !== null}
-          className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_30px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all active:scale-[0.97]"
-        >
-          {renderProgress !== null ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Gerando {renderProgress}%</span>
-            </>
-          ) : (
-            <>
-              <Download className="w-4 h-4" />
-              <span>Baixar vídeo</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
+              quota.freeAvailable
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                : quota.paidCredits > 0
+                ? 'bg-orange-500/15 text-orange-300 border-orange-500/30'
+                : 'bg-white/[0.06] text-zinc-300 border-white/10'
+            }`}
+          >
+            {quota.freeAvailable
+              ? '1 vídeo grátis disponível'
+              : quota.paidCredits > 0
+              ? `${quota.paidCredits} crédito${quota.paidCredits > 1 ? 's' : ''} disponível`
+              : 'R$ 2,00 por vídeo'}
+          </span>
+
+          <button
+            onClick={handleExport}
+            disabled={renderProgress !== null}
+            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_30px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all active:scale-[0.97]"
+          >
+            {renderProgress !== null ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Gerando {renderProgress}%</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" />
+                <span>Baixar vídeo</span>
+              </>
+            )}
+          </button>
+        </div>
       </header>
 
       {/* Avisos */}
@@ -928,6 +987,67 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </section>
       </main>
+
+      {/* Modal de Pagamento R$ 2,00 via InfinitePay */}
+      {payModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+          <div className="relative w-full max-w-md rounded-[32px] p-7 bg-[#0f0f15] border border-white/15 shadow-[0_30px_100px_rgba(0,0,0,0.8)] space-y-5">
+            <button
+              onClick={() => setPayModalOpen(false)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-zinc-400 hover:text-white transition-colors"
+              aria-label="Fechar"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500/25 to-rose-500/25 border border-orange-400/30 flex items-center justify-center text-orange-400">
+              <Lock className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="font-display text-2xl font-bold text-white">
+                Seu vídeo grátis já foi usado
+              </h3>
+              <p className="text-sm text-zinc-400 leading-relaxed">
+                Cada pessoa tem direito a <strong className="text-white">1 vídeo grátis</strong>.
+                Para gerar e baixar este novo vídeo, libere por apenas{' '}
+                <strong className="text-orange-400">R$ 2,00</strong> no Pix ou cartão.
+              </p>
+            </div>
+
+            <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/[0.08] flex items-center justify-between">
+              <span className="text-sm font-medium text-zinc-300">
+                1 vídeo animado pronto
+              </span>
+              <span className="font-display text-2xl font-bold text-white">
+                R$ 2,00
+              </span>
+            </div>
+
+            <button
+              onClick={handlePayNow}
+              disabled={payLoading}
+              className="w-full inline-flex items-center justify-center gap-2 py-4 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_40px_rgba(249,115,22,0.55)] disabled:opacity-60 text-white font-bold text-base transition-all active:scale-[0.98]"
+            >
+              {payLoading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Abrindo pagamento...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-5 h-5" />
+                  <span>Pagar R$ 2,00 com InfinitePay</span>
+                </>
+              )}
+            </button>
+
+            <p className="text-[11px] text-center text-zinc-500">
+              Pagamento seguro para <span className="text-zinc-300 font-semibold">$toyesterday</span> · Liberação automática após aprovação.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
