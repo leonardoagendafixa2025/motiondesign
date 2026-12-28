@@ -7,9 +7,13 @@ create table if not exists public.user_accounts (
   password_hash text not null,
   ip_hash text,
   device_hash text,
+  telegram_chat_id text,
   created_at timestamptz not null default now(),
   last_login_at timestamptz not null default now()
 );
+
+-- Caso a tabela já exista, adicione a coluna com:
+-- alter table public.user_accounts add column if not exists telegram_chat_id text;
 
 alter table public.user_accounts enable row level security;
 

@@ -122,13 +122,64 @@ export default async function handler(req, res) {
         }
         return res.status(200).json({ ok: true });
       }
+
+      if (action === 'setup_telegram_webhook') {
+        const token = process.env.TELEGRAM_BOT_TOKEN;
+        if (!token) {
+          return res.status(400).json({ error: 'TELEGRAM_BOT_TOKEN não configurado.' });
+        }
+        const proto = req.headers['x-forwarded-proto'] || 'https';
+        const host = req.headers['x-forwarded-host'] || req.headers.host;
+        const webhookUrl = `${proto}://${host}/api/telegram-webhook`;
+        const whRes = await fetch(
+          `https://api.telegram.org/bot${token}/setWebhook?url=${encodeURIComponent(webhookUrl)}`
+        );
+        const whData = await whRes.json();
+        if (!whData?.ok) {
+          return res.status(400).json({ error: whData?.description || 'Falha ao ativar webhook.' });
+        }
+        return res.status(200).json({ ok: true, webhookUrl });
+      }
+
+      if (action === 'send_telegram_broadcast') {
+        const message = String(req.body?.message || '').trim();
+        if (!message) {
+          return res.status(400).json({ error: 'Escreva a mensagem da campanha.' });
+        }
+        const token = process.env.TELEGRAM_BOT_TOKEN;
+        if (!token) {
+          return res.status(400).json({ error: 'TELEGRAM_BOT_TOKEN não configurado.' });
+        }
+        const usersWithTg = await sbFetch(
+          'user_accounts?telegram_chat_id=not.is.null&select=telegram_chat_id'
+        ).catch(() => []);
+        const list = Array.isArray(usersWithTg) ? usersWithTg : [];
+        const uniqueChats = [...new Set(list.map((u) => String(u.telegram_chat_id)).filter(Boolean))];
+        let sent = 0;
+        let failed = 0;
+        for (const cid of uniqueChats) {
+          const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: cid,
+              text: message,
+              parse_mode: 'HTML',
+              disable_web_page_preview: true,
+            }),
+          }).catch(() => null);
+          if (r?.ok) sent++;
+          else failed++;
+        }
+        return res.status(200).json({ ok: true, sent, failed, total: uniqueChats.length });
+      }
     }
 
     if (req.method === 'GET') {
       const [quotas, orders, users, campaigns] = await Promise.all([
         sbFetch('usage_quotas?select=*&order=updated_at.desc&limit=200').catch(() => []),
         sbFetch('payment_orders?select=*&order=created_at.desc&limit=200').catch(() => []),
-        sbFetch('user_accounts?select=id,email,created_at,last_login_at&order=created_at.desc&limit=200').catch(() => []),
+        sbFetch('user_accounts?select=id,email,telegram_chat_id,created_at,last_login_at&order=created_at.desc&limit=200').catch(() => []),
         sbFetch('campaigns?select=*&order=created_at.desc&limit=100').catch(() => []),
       ]);
 
@@ -171,6 +222,7 @@ export default async function handler(req, res) {
           conversionToSignup,
           conversionToPaid,
           telegramConfigured: isTelegramConfigured(),
+          telegramUsersCount: safeUsers.filter((u) => Boolean(u.telegram_chat_id)).length,
         },
         series: buildLast7DaysSeries(safeQuotas, safeOrders),
         orders: safeOrders,

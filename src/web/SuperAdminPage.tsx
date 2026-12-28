@@ -32,6 +32,7 @@ interface AdminStats {
     conversionToSignup: number;
     conversionToPaid: number;
     telegramConfigured: boolean;
+    telegramUsersCount?: number;
   };
   series: Array<{ key: string; label: string; tests: number; paid: number }>;
   orders: Array<{
@@ -104,6 +105,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
   const [campName, setCampName] = useState('');
   const [campCode, setCampCode] = useState('');
   const [campBonus, setCampBonus] = useState(1);
+  const [broadcastMsg, setBroadcastMsg] = useState('');
 
   const authHeaders = (creds: { email: string; password: string }) => ({
     'Content-Type': 'application/json',
@@ -576,15 +578,17 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
         {/* Aba: Telegram */}
         {tab === 'telegram' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-6 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-5">
+            <div className="lg:col-span-5 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400">
                     <Send className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="font-display text-lg font-bold">Alertas no Telegram</h2>
-                    <p className="text-xs text-zinc-400">Receba aviso na hora que entrar venda ou cadastro</p>
+                    <h2 className="font-display text-lg font-bold">Seu Telegram (Admin)</h2>
+                    <p className="text-xs text-zinc-400">
+                      {s.telegramUsersCount ?? 0} usuário(s) conectado(s)
+                    </p>
                   </div>
                 </div>
                 <span
@@ -601,27 +605,51 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
               <button
                 onClick={() => postAction({ action: 'test_telegram' }, 'Mensagem de teste enviada para o seu Telegram!')}
                 disabled={loading || !s.telegramConfigured}
-                className="w-full py-3.5 rounded-full bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-black font-bold text-sm inline-flex items-center justify-center gap-2 transition-all"
+                className="w-full py-3 rounded-full bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-black font-bold text-sm inline-flex items-center justify-center gap-2 transition-all"
               >
                 <Send className="w-4 h-4" />
-                Enviar alerta de teste agora
+                Enviar alerta de teste para mim
+              </button>
+
+              <button
+                onClick={() => postAction({ action: 'setup_telegram_webhook' }, 'Conexão automática dos usuários ativada no Telegram!')}
+                disabled={loading || !s.telegramConfigured}
+                className="w-full py-3 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 disabled:opacity-40 text-white font-bold text-xs inline-flex items-center justify-center gap-2 transition-all"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                Ativar conexão dos usuários (1 clique)
               </button>
             </div>
 
-            <div className="lg:col-span-6 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-3 text-sm text-zinc-300">
-              <h3 className="font-display text-base font-bold text-white">Como conectar em 1 minuto</h3>
-              <ol className="list-decimal list-inside space-y-2 text-zinc-400">
-                <li>No Telegram, abra o <strong className="text-white">@BotFather</strong> e mande <code>/newbot</code>.</li>
-                <li>Copie o <strong className="text-white">Token</strong> gerado.</li>
-                <li>Mande uma mensagem pro seu bot e pegue seu <strong className="text-white">Chat ID</strong> no <strong className="text-white">@userinfobot</strong>.</li>
-                <li>Na <strong className="text-white">Vercel → Settings → Environment Variables</strong>, adicione:
-                  <div className="mt-2 p-3 rounded-xl bg-black/40 border border-white/10 font-mono text-xs text-sky-300 space-y-1">
-                    <div>TELEGRAM_BOT_TOKEN=seu_token</div>
-                    <div>TELEGRAM_CHAT_ID=seu_chat_id</div>
-                  </div>
-                </li>
-                <li>Faça um <strong className="text-white">Redeploy</strong> e clique em <em>Enviar alerta de teste</em>!</li>
-              </ol>
+            <div className="lg:col-span-7 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-4">
+              <div>
+                <h2 className="font-display text-lg font-bold">Disparar campanha para usuários</h2>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Envia direto no Telegram de todos os clientes conectados ({s.telegramUsersCount ?? 0}).
+                </p>
+              </div>
+              <textarea
+                rows={4}
+                value={broadcastMsg}
+                onChange={(e) => setBroadcastMsg(e.target.value)}
+                placeholder="Ex.: 🔥 Promoção relâmpago! Use o cupom PROMO1 hoje e ganhe +1 vídeo grátis no MotionFlyer!"
+                className="w-full p-4 rounded-2xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none resize-none"
+              />
+              <button
+                onClick={async () => {
+                  if (!broadcastMsg.trim()) return;
+                  await postAction(
+                    { action: 'send_telegram_broadcast', message: broadcastMsg },
+                    'Campanha disparada no Telegram dos usuários!'
+                  );
+                  setBroadcastMsg('');
+                }}
+                disabled={loading || !s.telegramConfigured || !broadcastMsg.trim()}
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_30px_rgba(249,115,22,0.4)] disabled:opacity-40 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-all"
+              >
+                <Megaphone className="w-4 h-4" />
+                Enviar campanha agora ({s.telegramUsersCount ?? 0} usuário(s))
+              </button>
             </div>
           </div>
         )}

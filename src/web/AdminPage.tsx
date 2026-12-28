@@ -18,6 +18,7 @@ import {
   Music,
   Pause,
   Play,
+  Send,
   Sparkles,
   Trash2,
   Upload,
@@ -511,9 +512,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
         <div className="flex items-center gap-2.5">
           {authUser ? (
-            <span className="hidden lg:inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.06] border border-white/10 text-zinc-300 truncate max-w-[190px]">
-              {authUser.email}
-            </span>
+            <div className="hidden lg:inline-flex items-center gap-2">
+              {import.meta.env.VITE_TELEGRAM_BOT_USERNAME ? (
+                <a
+                  href={`https://t.me/${String(import.meta.env.VITE_TELEGRAM_BOT_USERNAME).replace(/^@/, '')}?start=${authUser.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 transition-colors"
+                >
+                  <Send className="w-3 h-3" />
+                  Telegram
+                </a>
+              ) : null}
+              <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.06] border border-white/10 text-zinc-300 truncate max-w-[170px]">
+                {authUser.email}
+              </span>
+            </div>
           ) : null}
 
           <span
