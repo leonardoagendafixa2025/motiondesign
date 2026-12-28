@@ -262,6 +262,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const [musicMoodFilter, setMusicMoodFilter] = useState<string>('Todas');
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
+  const [editorTab, setEditorTab] = useState<'arte' | 'estilo' | 'musica' | 'ajustes'>('arte');
 
   const allMoods = ['Todas', ...Array.from(new Set(MUSIC_GALLERY.map((t) => t.mood)))];
   const filteredTracks =
@@ -670,287 +671,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </div>
       )}
 
-      {/* Estúdio em 3 colunas (Mobile-first: Prévia no topo no celular!) */}
-      <main className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-        {/* Esquerda: Uploads & Partes */}
-        <section className="order-2 lg:order-1 lg:col-span-4 space-y-4 min-w-0">
-          <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
-                <Upload className="w-4 h-4 text-orange-400" />
-                <span>Suas imagens</span>
-              </h2>
-              <button
-                onClick={handleLoadExample}
-                className="text-xs font-semibold text-orange-400 hover:text-orange-300 transition-colors"
-              >
-                Ver exemplo
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <input
-                ref={psdInputRef}
-                type="file"
-                accept=".psd"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleUploadPsd(f);
-                  e.target.value = '';
-                }}
-              />
-              <button
-                onClick={() => psdInputRef.current?.click()}
-                aria-label="Enviar arquivo Photoshop PSD"
-                className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-500/60 hover:bg-orange-500/10 transition-all min-h-[92px]"
-              >
-                <Layers className="w-5 h-5 text-orange-400" />
-                <span className="text-xs font-bold text-white">Arquivo aberto</span>
-                <span className="text-[10px] text-zinc-400">Photoshop (.psd)</span>
-              </button>
-
-              <input
-                ref={pngInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                multiple
-                className="hidden"
-                onChange={(e) => {
-                  if (e.target.files) handleUploadPngs(e.target.files);
-                  e.target.value = '';
-                }}
-              />
-              <button
-                onClick={() => pngInputRef.current?.click()}
-                aria-label="Enviar imagens PNG em camadas ou imagem única"
-                className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-500/60 hover:bg-orange-500/10 transition-all min-h-[92px]"
-              >
-                <ImagePlus className="w-5 h-5 text-rose-400" />
-                <span className="text-xs font-bold text-white">Imagens</span>
-                <span className="text-[10px] text-zinc-400">Uma ou várias</span>
-              </button>
-            </div>
-
-            <input
-              ref={audioInputRef}
-              type="file"
-              accept="audio/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleUploadAudio(f);
-                e.target.value = '';
-              }}
-            />
-            <button
-              onClick={() => audioInputRef.current?.click()}
-              className="w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all text-left"
-            >
-              <Music className="w-4 h-4 text-orange-400 shrink-0" />
-              <span className="text-xs font-semibold text-zinc-200 truncate">
-                {config.audio.src
-                  ? config.audio.src.startsWith('blob:')
-                    ? 'Música adicionada'
-                    : config.audio.src.split('/').pop()
-                  : 'Adicionar música (opcional)'}
-              </span>
-            </button>
-
-            <p className="text-[11px] text-zinc-500 px-1">
-              Tudo fica no seu navegador — seus arquivos não são enviados para nenhum lugar.
-            </p>
-          </div>
-
-          {/* Atalho opcional: Usar com seu Muse da Meta */}
-          <div className="rounded-3xl p-4 bg-gradient-to-br from-violet-500/10 via-white/[0.02] to-sky-500/10 border border-violet-400/20 backdrop-blur-xl space-y-2.5">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0">
-                <Wand2 className="w-3.5 h-3.5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-white leading-tight">
-                  Usar com seu Muse (Meta)
-                </p>
-                <p className="text-[10px] text-zinc-400">
-                  Deixe seu assistente montar tudo por você
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={handleCopyMusePrompt}
-              aria-label="Copiar comando pronto para o Meta Muse"
-              className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 text-xs font-bold text-white transition-all"
-            >
-              {museCopied ? (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Comando copiado! Cole no seu Muse</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5 text-violet-300" />
-                  <span>Copiar comando para o Muse</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl">
-            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
-              <Layers className="w-4 h-4 text-orange-400" />
-              <span>Partes do flyer ({config.layers.length})</span>
-            </h2>
-
-            {config.layers.length === 0 ? (
-              <div className="p-6 text-center rounded-2xl bg-white/[0.02] border border-white/[0.06]">
-                <Sparkles className="w-6 h-6 text-orange-400 mx-auto mb-2" />
-                <p className="text-xs font-semibold text-zinc-300">
-                  Imagem única carregada.
-                </p>
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  Ela será revelada em blocos suaves automaticamente.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-[450px] overflow-y-auto pr-1 thin-scroll">
-                {config.layers.map((layer, idx) => {
-                  const isVisible = layer.visible !== false;
-                  return (
-                    <div
-                      key={layer.id}
-                      className={`p-3 rounded-2xl border transition-all ${
-                        isVisible
-                          ? 'bg-white/[0.04] border-white/[0.08]'
-                          : 'bg-white/[0.015] border-white/[0.04] opacity-45'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-10 h-12 rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0">
-                          <img
-                            src={layer.src}
-                            alt={layer.label}
-                            className="w-full h-full object-contain"
-                          />
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <input
-                            type="text"
-                            value={layer.label}
-                            onChange={(e) =>
-                              updateLayer(layer.id, { label: e.target.value })
-                            }
-                            className="w-full text-xs font-semibold text-white bg-transparent border-b border-transparent focus:border-orange-400 focus:outline-none truncate"
-                          />
-                          <div className="flex items-center gap-1.5 mt-1.5">
-                            <select
-                              value={layer.role}
-                              onChange={(e) =>
-                                updateLayer(layer.id, {
-                                  role: e.target.value as LayerRole,
-                                })
-                              }
-                              className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-[#14141a] border border-white/10 text-zinc-200 focus:border-orange-400 focus:outline-none"
-                            >
-                              {ROLE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-
-                            <select
-                              value={layer.enterEffect || 'auto'}
-                              onChange={(e) =>
-                                updateLayer(layer.id, {
-                                  enterEffect: e.target.value as EnterAnimation,
-                                })
-                              }
-                              className="text-[11px] px-1.5 py-1 rounded-lg bg-[#14141a] border border-white/10 text-orange-300 focus:outline-none"
-                              title="Efeito de entrada desta parte"
-                            >
-                              {EFFECT_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-
-                            {layer.role === 'ornament' && (
-                              <select
-                                value={layer.enterFrom || 'auto'}
-                                onChange={(e) =>
-                                  updateLayer(layer.id, {
-                                    enterFrom: e.target.value as EnterDirection,
-                                  })
-                                }
-                                className="text-[11px] px-1.5 py-1 rounded-lg bg-[#14141a] border border-white/10 text-zinc-300 focus:outline-none"
-                              >
-                                {ENTER_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col gap-1 shrink-0">
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => moveLayer(idx, -1)}
-                              disabled={idx === 0}
-                              className="p-1 rounded-md hover:bg-white/10 disabled:opacity-25 text-zinc-300"
-                              title="Trazer para frente"
-                            >
-                              <ArrowUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => moveLayer(idx, 1)}
-                              disabled={idx === config.layers.length - 1}
-                              className="p-1 rounded-md hover:bg-white/10 disabled:opacity-25 text-zinc-300"
-                              title="Mandar para trás"
-                            >
-                              <ArrowDown className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() =>
-                                updateLayer(layer.id, { visible: !isVisible })
-                              }
-                              className="p-1 rounded-md hover:bg-white/10 text-zinc-300"
-                              title={isVisible ? 'Esconder' : 'Mostrar'}
-                            >
-                              {isVisible ? (
-                                <Eye className="w-3.5 h-3.5 text-orange-400" />
-                              ) : (
-                                <EyeOff className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                            <button
-                              onClick={() => removeLayer(layer.id)}
-                              className="p-1 rounded-md hover:bg-rose-500/20 text-rose-400"
-                              title="Excluir"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Centro: Player ao vivo (primeiro no celular!) */}
-        <section className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center w-full min-w-0">
-          <div className="w-full max-w-[395px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)] transition-all duration-300">
+      {/* Estúdio limpo em 2 colunas: Abas à esquerda (1 foco por vez) + Prévia grande à direita */}
+      <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+        {/* Player ao vivo (sempre no topo no celular, grande e centralizado no desktop!) */}
+        <section className="order-1 lg:order-2 lg:col-span-7 flex flex-col items-center justify-center w-full min-w-0 lg:sticky lg:top-20">
+          <div className="w-full max-w-[400px] sm:max-w-[420px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)] transition-all duration-300">
             <div
               className="rounded-[26px] overflow-hidden bg-black transition-all duration-300"
               style={{ aspectRatio: `${config.width} / ${config.height}` }}
@@ -969,400 +694,654 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 acknowledgeRemotionLicense
               />
             </div>
+            <div className="mt-2.5 px-2 flex items-center justify-between text-[11px] font-semibold text-zinc-400">
+              <span>{config.width === 1080 && config.height === 1350 ? 'Feed (4:5)' : 'Stories / Reels (9:16)'}</span>
+              <span>{durationSec} s · {ANIMATION_PRESETS[config.preset || 'impact']?.label || 'Impacto'}</span>
+            </div>
           </div>
         </section>
 
-        {/* Direita: Galeria de Músicas (em cima!) + Ajustes rápidos */}
-        <section className="order-3 lg:col-span-3 space-y-4 min-w-0">
-          {/* Galeria de Músicas por Ritmo */}
-          <div
-            id="galeria-musicas"
-            className="rounded-3xl p-5 bg-white/[0.03] border border-orange-500/20 backdrop-blur-xl space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
-                <Music className="w-4 h-4 text-orange-400" />
-                <span>Galeria de músicas</span>
-              </h2>
-              {config.audio.src && (
+        {/* Painel de Controle com 4 abas limpas */}
+        <section className="order-2 lg:order-1 lg:col-span-5 space-y-4 min-w-0">
+          {/* Barra de 4 abas */}
+          <div className="grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-white/[0.04] border border-white/[0.08]">
+            {[
+              { id: 'arte' as const, icon: Layers, label: 'Arte' },
+              { id: 'estilo' as const, icon: Sparkles, label: 'Estilo' },
+              { id: 'musica' as const, icon: Music, label: 'Música' },
+              { id: 'ajustes' as const, icon: Upload, label: 'Ajustes' },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = editorTab === t.id;
+              return (
                 <button
-                  onClick={() => {
-                    stopPreviewAudio();
-                    setConfig({
-                      ...config,
-                      audio: { ...config.audio, src: null, beatTimesSec: [] },
-                    });
-                  }}
-                  className="text-[11px] font-semibold text-zinc-400 hover:text-rose-400 transition-colors"
-                >
-                  Sem música
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {allMoods.map((mood) => (
-                <button
-                  key={mood}
-                  onClick={() => setMusicMoodFilter(mood)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all ${
-                    musicMoodFilter === mood
-                      ? 'bg-orange-500 text-black border-orange-400'
-                      : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
+                  key={t.id}
+                  onClick={() => setEditorTab(t.id)}
+                  className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all min-h-[44px] ${
+                    active
+                      ? 'bg-orange-500 text-black shadow-[0_0_20px_rgba(249,115,22,0.3)]'
+                      : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
                   }`}
                 >
-                  {mood}
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{t.label}</span>
                 </button>
-              ))}
-            </div>
-
-            <div className="space-y-1.5 max-h-[250px] overflow-y-auto pr-1 thin-scroll">
-              {filteredTracks.map((track) => {
-                const selected = config.audio.src === track.src;
-                const isPlaying = playingTrackId === track.id;
-                return (
-                  <div
-                    key={track.id}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-2xl border transition-all ${
-                      selected
-                        ? 'bg-orange-500/15 border-orange-400/50'
-                        : 'bg-white/[0.03] border-white/[0.06] hover:border-white/15'
-                    }`}
-                  >
-                    <button
-                      onClick={() => togglePreviewTrack(track)}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                        isPlaying
-                          ? 'bg-orange-500 text-black'
-                          : 'bg-white/10 hover:bg-white/20 text-white'
-                      }`}
-                      title={isPlaying ? 'Pausar' : 'Ouvir prévia'}
-                    >
-                      {isPlaying ? (
-                        <Pause className="w-3.5 h-3.5 fill-current" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                      )}
-                    </button>
-
-                    <button
-                      onClick={() => selectGalleryTrack(track)}
-                      className="flex-1 min-w-0 text-left"
-                    >
-                      <p className="text-xs font-bold text-white truncate">
-                        {track.title}
-                      </p>
-                      <p className="text-[10px] font-semibold text-zinc-400">
-                        {track.mood}
-                      </p>
-                    </button>
-
-                    {selected && (
-                      <span className="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-500 text-black">
-                        Ativa
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+              );
+            })}
           </div>
 
-          <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-5">
-            <h2 className="font-display text-sm font-bold text-white">
-              Ajustes rápidos
-            </h2>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-400">
-                Estilo da animação
-              </label>
-              <div className="grid grid-cols-2 gap-1.5">
-                {(Object.values(ANIMATION_PRESETS)).map((p) => {
-                  const active = (config.preset || 'impact') === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      onClick={() =>
-                        setConfig({ ...config, preset: p.id as AnimationPreset })
-                      }
-                      className={`py-2 px-2.5 rounded-xl text-left border transition-all ${
-                        active
-                          ? 'bg-orange-500 text-black border-orange-400 shadow-[0_0_20px_rgba(249,115,22,0.3)]'
-                          : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
-                      }`}
-                    >
-                      <span className="block text-xs font-bold leading-tight">
-                        {p.label}
-                      </span>
-                      <span
-                        className={`block text-[10px] mt-0.5 truncate ${
-                          active ? 'text-black/75' : 'text-zinc-500'
-                        }`}
-                      >
-                        {p.tagline}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-400">
-                Nome do vídeo
-              </label>
-              <input
-                type="text"
-                value={config.name}
-                onChange={(e) => setConfig({ ...config, name: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-medium text-white focus:border-orange-400 focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-400">
-                Overlay (1 clique)
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {OVERLAY_OPTIONS.map((ov) => {
-                  const active = (config.overlay || 'embers') === ov.value;
-                  return (
-                    <button
-                      key={ov.value}
-                      onClick={() => setConfig({ ...config, overlay: ov.value })}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${
-                        active
-                          ? 'bg-orange-500 text-black border-orange-400'
-                          : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
-                      }`}
-                    >
-                      {ov.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-400">
-                Câmera (1 clique)
-              </label>
-              <div className="grid grid-cols-5 gap-1">
-                {CAMERA_OPTIONS.map((cm) => {
-                  const active = (config.cameraMode || 'auto') === cm.value;
-                  return (
-                    <button
-                      key={cm.value}
-                      onClick={() => setConfig({ ...config, cameraMode: cm.value })}
-                      className={`py-1.5 rounded-lg text-[11px] font-bold border transition-all ${
-                        active
-                          ? 'bg-white text-black border-white'
-                          : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
-                      }`}
-                    >
-                      {cm.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-400">
-                Formato do vídeo
-              </label>
-              <div className="grid grid-cols-2 gap-1.5">
-                {[
-                  { label: 'Stories / Reels', sub: '1080×1920', w: 1080, h: 1920 },
-                  { label: 'Feed', sub: '1080×1350', w: 1080, h: 1350 },
-                ].map((f) => {
-                  const active = config.width === f.w && config.height === f.h;
-                  return (
-                    <button
-                      key={f.sub}
-                      onClick={() =>
-                        setConfig({
-                          ...config,
-                          width: f.w,
-                          height: f.h,
-                          // Se a arte for mais larga que 9:16 e escolher Stories, ajusta para Inteiro para não cortar!
-                          fitMode:
-                            f.h === 1920 &&
-                            (config.flyerAspectRatio ?? 0.8) > 0.68
-                              ? 'contain'
-                              : 'cover',
-                        })
-                      }
-                      className={`py-2 px-2.5 rounded-xl text-left border transition-all ${
-                        active
-                          ? 'bg-orange-500 text-black border-orange-400'
-                          : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
-                      }`}
-                    >
-                      <span className="block text-xs font-bold leading-tight">
-                        {f.label}
-                      </span>
-                      <span
-                        className={`block text-[10px] font-semibold mt-0.5 ${
-                          active ? 'text-black/75' : 'text-zinc-500'
-                        }`}
-                      >
-                        {f.sub}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5 pt-1">
-                {[
-                  { id: 'cover' as const, label: 'Tela cheia' },
-                  { id: 'contain' as const, label: 'Inteiro (sem cortar)' },
-                ].map((fm) => {
-                  const active = (config.fitMode || 'cover') === fm.id;
-                  return (
-                    <button
-                      key={fm.id}
-                      onClick={() => setConfig({ ...config, fitMode: fm.id })}
-                      className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-all ${
-                        active
-                          ? 'bg-white text-black border-white'
-                          : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
-                      }`}
-                    >
-                      {fm.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-400">
-                Estilo de entrada
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { id: 'auto', label: 'Auto' },
-                  { id: 'layers', label: 'Partes' },
-                  { id: 'blocks', label: 'Blocos' },
-                ].map((m) => (
+          {/* ABA 1: ARTE (Uploads + Partes + Muse) */}
+          {editorTab === 'arte' && (
+            <div className="space-y-4">
+              <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-sm font-bold text-white">
+                    Enviar seu flyer
+                  </h2>
                   <button
-                    key={m.id}
-                    onClick={() =>
+                    onClick={handleLoadExample}
+                    className="text-xs font-semibold text-orange-400 hover:text-orange-300 transition-colors"
+                  >
+                    Ver exemplo
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    ref={psdInputRef}
+                    type="file"
+                    accept=".psd"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleUploadPsd(f);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    onClick={() => psdInputRef.current?.click()}
+                    aria-label="Enviar arquivo Photoshop PSD"
+                    className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-500/60 hover:bg-orange-500/10 transition-all min-h-[92px]"
+                  >
+                    <Layers className="w-5 h-5 text-orange-400" />
+                    <span className="text-xs font-bold text-white">Arquivo aberto</span>
+                    <span className="text-[10px] text-zinc-400">Photoshop (.psd)</span>
+                  </button>
+
+                  <input
+                    ref={pngInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files) handleUploadPngs(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    onClick={() => pngInputRef.current?.click()}
+                    aria-label="Enviar imagens PNG em camadas ou imagem única"
+                    className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-500/60 hover:bg-orange-500/10 transition-all min-h-[92px]"
+                  >
+                    <ImagePlus className="w-5 h-5 text-rose-400" />
+                    <span className="text-xs font-bold text-white">Imagens</span>
+                    <span className="text-[10px] text-zinc-400">Uma ou várias</span>
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-zinc-500 px-1">
+                  Tudo fica no seu navegador — seus arquivos não são enviados para nenhum lugar.
+                </p>
+              </div>
+
+              <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl">
+                <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
+                  <Layers className="w-4 h-4 text-orange-400" />
+                  <span>Partes do flyer ({config.layers.length})</span>
+                </h2>
+
+                {config.layers.length === 0 ? (
+                  <div className="p-5 text-center rounded-2xl bg-white/[0.02] border border-white/[0.06]">
+                    <Sparkles className="w-5 h-5 text-orange-400 mx-auto mb-1.5" />
+                    <p className="text-xs font-semibold text-zinc-300">Imagem única carregada.</p>
+                    <p className="text-[11px] text-zinc-500 mt-1">
+                      Revelada em blocos suaves automaticamente.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1 thin-scroll">
+                    {config.layers.map((layer, idx) => {
+                      const isVisible = layer.visible !== false;
+                      return (
+                        <div
+                          key={layer.id}
+                          className={`p-2.5 rounded-2xl border transition-all ${
+                            isVisible
+                              ? 'bg-white/[0.04] border-white/[0.08]'
+                              : 'bg-white/[0.015] border-white/[0.04] opacity-45'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-11 rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0">
+                              <img
+                                src={layer.src}
+                                alt={layer.label}
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <input
+                                type="text"
+                                value={layer.label}
+                                onChange={(e) => updateLayer(layer.id, { label: e.target.value })}
+                                className="w-full text-xs font-semibold text-white bg-transparent border-b border-transparent focus:border-orange-400 focus:outline-none truncate"
+                              />
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                <select
+                                  value={layer.role}
+                                  onChange={(e) =>
+                                    updateLayer(layer.id, { role: e.target.value as LayerRole })
+                                  }
+                                  className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-[#14141a] border border-white/10 text-zinc-200 focus:outline-none"
+                                >
+                                  {ROLE_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={layer.enterEffect || 'auto'}
+                                  onChange={(e) =>
+                                    updateLayer(layer.id, {
+                                      enterEffect: e.target.value as EnterAnimation,
+                                    })
+                                  }
+                                  className="text-[11px] px-1.5 py-0.5 rounded-lg bg-[#14141a] border border-white/10 text-orange-300 focus:outline-none"
+                                >
+                                  {EFFECT_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                {layer.role === 'ornament' && (
+                                  <select
+                                    value={layer.enterFrom || 'auto'}
+                                    onChange={(e) =>
+                                      updateLayer(layer.id, {
+                                        enterFrom: e.target.value as EnterDirection,
+                                      })
+                                    }
+                                    className="text-[11px] px-1.5 py-0.5 rounded-lg bg-[#14141a] border border-white/10 text-zinc-300 focus:outline-none"
+                                  >
+                                    {ENTER_OPTIONS.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col gap-1 shrink-0">
+                              <div className="flex items-center gap-0.5">
+                                <button
+                                  onClick={() => moveLayer(idx, -1)}
+                                  disabled={idx === 0}
+                                  className="p-1 rounded-md hover:bg-white/10 disabled:opacity-25 text-zinc-300"
+                                  title="Subir"
+                                >
+                                  <ArrowUp className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => moveLayer(idx, 1)}
+                                  disabled={idx === config.layers.length - 1}
+                                  className="p-1 rounded-md hover:bg-white/10 disabled:opacity-25 text-zinc-300"
+                                  title="Descer"
+                                >
+                                  <ArrowDown className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-0.5">
+                                <button
+                                  onClick={() => updateLayer(layer.id, { visible: !isVisible })}
+                                  className="p-1 rounded-md hover:bg-white/10 text-zinc-300"
+                                  title={isVisible ? 'Esconder' : 'Mostrar'}
+                                >
+                                  {isVisible ? (
+                                    <Eye className="w-3.5 h-3.5 text-orange-400" />
+                                  ) : (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  onClick={() => removeLayer(layer.id)}
+                                  className="p-1 rounded-md hover:bg-rose-500/20 text-rose-400"
+                                  title="Excluir"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Atalho Muse */}
+              <div className="rounded-3xl p-4 bg-gradient-to-br from-violet-500/10 via-white/[0.02] to-sky-500/10 border border-violet-400/20 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0">
+                    <Wand2 className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-white leading-tight">
+                      Usar com seu Muse (Meta)
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      Deixe seu assistente montar tudo por você
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={handleCopyMusePrompt}
+                  aria-label="Copiar comando pronto para o Meta Muse"
+                  className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 text-xs font-bold text-white transition-all"
+                >
+                  {museCopied ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Comando copiado!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-violet-300" />
+                      <span>Copiar comando para o Muse</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ABA 2: ESTILO (Presets + Overlays + Câmera) */}
+          {editorTab === 'estilo' && (
+            <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-6">
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-zinc-300">
+                  Estilo da animação
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {Object.values(ANIMATION_PRESETS).map((p) => {
+                    const active = (config.preset || 'impact') === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => setConfig({ ...config, preset: p.id as AnimationPreset })}
+                        className={`p-3 rounded-2xl text-left border transition-all ${
+                          active
+                            ? 'bg-orange-500 text-black border-orange-400 shadow-[0_0_20px_rgba(249,115,22,0.3)]'
+                            : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="block text-sm font-bold leading-tight">{p.label}</span>
+                        <span
+                          className={`block text-[11px] mt-0.5 truncate ${
+                            active ? 'text-black/75' : 'text-zinc-500'
+                          }`}
+                        >
+                          {p.tagline}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-zinc-300">
+                  Overlay em 1 clique
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {OVERLAY_OPTIONS.map((ov) => {
+                    const active = (config.overlay || 'embers') === ov.value;
+                    return (
+                      <button
+                        key={ov.value}
+                        onClick={() => setConfig({ ...config, overlay: ov.value })}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+                          active
+                            ? 'bg-orange-500 text-black border-orange-400'
+                            : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        {ov.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-zinc-300">
+                  Movimento de câmera
+                </label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {CAMERA_OPTIONS.map((cm) => {
+                    const active = (config.cameraMode || 'auto') === cm.value;
+                    return (
+                      <button
+                        key={cm.value}
+                        onClick={() => setConfig({ ...config, cameraMode: cm.value })}
+                        className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${
+                          active
+                            ? 'bg-white text-black border-white'
+                            : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
+                        }`}
+                      >
+                        {cm.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ABA 3: MÚSICA (Galeria + Upload + Volume) */}
+          {editorTab === 'musica' && (
+            <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
+                  <Music className="w-4 h-4 text-orange-400" />
+                  <span>Galeria de músicas</span>
+                </h2>
+                {config.audio.src && (
+                  <button
+                    onClick={() => {
+                      stopPreviewAudio();
                       setConfig({
                         ...config,
-                        mode: m.id as FlyerConfig['mode'],
-                      })
-                    }
-                    className={`py-2 rounded-xl text-xs font-bold border transition-all ${
-                      config.mode === m.id
+                        audio: { ...config.audio, src: null, beatTimesSec: [] },
+                      });
+                    }}
+                    className="text-xs font-semibold text-zinc-400 hover:text-rose-400"
+                  >
+                    Sem música
+                  </button>
+                )}
+              </div>
+
+              <input
+                ref={audioInputRef}
+                type="file"
+                accept="audio/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleUploadAudio(f);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                onClick={() => audioInputRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-400/60 hover:bg-orange-500/10 text-xs font-bold text-zinc-200 transition-all"
+              >
+                <Upload className="w-4 h-4 text-orange-400" />
+                <span>Enviar minha própria música</span>
+              </button>
+
+              <div className="flex flex-wrap gap-1.5">
+                {allMoods.map((mood) => (
+                  <button
+                    key={mood}
+                    onClick={() => setMusicMoodFilter(mood)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                      musicMoodFilter === mood
                         ? 'bg-orange-500 text-black border-orange-400'
-                        : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
+                        : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
                     }`}
                   >
-                    {m.label}
+                    {mood}
                   </button>
                 ))}
               </div>
-            </div>
 
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-zinc-400">Duração (máx. 12 s)</span>
-                <span className="text-white">{durationSec} s</span>
-              </div>
-              <input
-                type="range"
-                min={4}
-                max={MAX_DURATION_SEC}
-                step={1}
-                value={durationSec}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    durationInSeconds: Math.min(
-                      MAX_DURATION_SEC,
-                      Number(e.target.value)
-                    ),
-                  })
-                }
-                className="studio-range w-full"
-              />
-            </div>
+              <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1 thin-scroll">
+                {filteredTracks.map((track) => {
+                  const selected = config.audio.src === track.src;
+                  const isPlaying = playingTrackId === track.id;
+                  return (
+                    <div
+                      key={track.id}
+                      className={`flex items-center gap-2.5 p-2.5 rounded-2xl border transition-all ${
+                        selected
+                          ? 'bg-orange-500/15 border-orange-400/50'
+                          : 'bg-white/[0.03] border-white/[0.06] hover:border-white/15'
+                      }`}
+                    >
+                      <button
+                        onClick={() => togglePreviewTrack(track)}
+                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                          isPlaying
+                            ? 'bg-orange-500 text-black'
+                            : 'bg-white/10 hover:bg-white/20 text-white'
+                        }`}
+                        title={isPlaying ? 'Pausar' : 'Ouvir prévia'}
+                      >
+                        {isPlaying ? (
+                          <Pause className="w-3.5 h-3.5 fill-current" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                        )}
+                      </button>
 
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-zinc-400">Ritmo dos textos</span>
-                <span className="text-white">
-                  {config.infoStaggerSec.toFixed(2)} s
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0.05}
-                max={0.4}
-                step={0.05}
-                value={config.infoStaggerSec}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    infoStaggerSec: Number(e.target.value),
-                  })
-                }
-                className="studio-range w-full"
-              />
-            </div>
+                      <button
+                        onClick={() => selectGalleryTrack(track)}
+                        className="flex-1 min-w-0 text-left"
+                      >
+                        <p className="text-xs font-bold text-white truncate">{track.title}</p>
+                        <p className="text-[10px] font-semibold text-zinc-400">{track.mood}</p>
+                      </button>
 
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-zinc-400">Volume da música</span>
-                <span className="text-white">
-                  {Math.round((config.audio.volume ?? 0.85) * 100)}%
-                </span>
+                      {selected && (
+                        <span className="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-500 text-black">
+                          Ativa
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={config.audio.volume ?? 0.85}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    audio: { ...config.audio, volume: Number(e.target.value) },
-                  })
-                }
-                className="studio-range w-full"
-              />
-            </div>
 
-            <label className="flex items-center justify-between gap-3 pt-3 border-t border-white/[0.08] cursor-pointer">
-              <div>
-                <span className="text-xs font-bold text-white block">
-                  Movimento suave
-                </span>
-                <span className="text-[11px] text-zinc-500">
-                  Mais fluido nas transições
-                </span>
+              <div className="pt-2 border-t border-white/[0.08] space-y-2">
+                <div className="flex justify-between text-xs font-semibold">
+                  <span className="text-zinc-400">Volume da música</span>
+                  <span className="text-white">{Math.round((config.audio.volume ?? 0.85) * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={config.audio.volume ?? 0.85}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      audio: { ...config.audio, volume: Number(e.target.value) },
+                    })
+                  }
+                  className="studio-range w-full"
+                />
               </div>
-              <input
-                type="checkbox"
-                checked={config.motionBlur.enabled}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    motionBlur: {
-                      ...config.motionBlur,
-                      enabled: e.target.checked,
-                    },
-                  })
-                }
-                className="w-5 h-5 accent-orange-500 rounded"
-              />
-            </label>
-          </div>
+            </div>
+          )}
+
+          {/* ABA 4: AJUSTES (Nome, Formato, Enquadramento, Duração, Ritmo) */}
+          {editorTab === 'ajustes' && (
+            <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-5">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-zinc-300">Nome do vídeo</label>
+                <input
+                  type="text"
+                  value={config.name}
+                  onChange={(e) => setConfig({ ...config, name: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-medium text-white focus:border-orange-400 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-zinc-300">Formato do vídeo</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: 'Stories / Reels', sub: '1080×1920', w: 1080, h: 1920 },
+                    { label: 'Feed', sub: '1080×1350', w: 1080, h: 1350 },
+                  ].map((f) => {
+                    const active = config.width === f.w && config.height === f.h;
+                    return (
+                      <button
+                        key={f.sub}
+                        onClick={() =>
+                          setConfig({
+                            ...config,
+                            width: f.w,
+                            height: f.h,
+                            fitMode:
+                              f.h === 1920 && (config.flyerAspectRatio ?? 0.8) > 0.68
+                                ? 'contain'
+                                : 'cover',
+                          })
+                        }
+                        className={`p-3 rounded-2xl text-left border transition-all ${
+                          active
+                            ? 'bg-orange-500 text-black border-orange-400'
+                            : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold leading-tight">{f.label}</span>
+                        <span
+                          className={`block text-[10px] font-semibold mt-0.5 ${
+                            active ? 'text-black/75' : 'text-zinc-500'
+                          }`}
+                        >
+                          {f.sub}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  {[
+                    { id: 'cover' as const, label: 'Tela cheia' },
+                    { id: 'contain' as const, label: 'Inteiro (sem cortar)' },
+                  ].map((fm) => {
+                    const active = (config.fitMode || 'cover') === fm.id;
+                    return (
+                      <button
+                        key={fm.id}
+                        onClick={() => setConfig({ ...config, fitMode: fm.id })}
+                        className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all ${
+                          active
+                            ? 'bg-white text-black border-white'
+                            : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
+                        }`}
+                      >
+                        {fm.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-zinc-300">Estilo de entrada</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: 'auto', label: 'Auto' },
+                    { id: 'layers', label: 'Partes' },
+                    { id: 'blocks', label: 'Blocos' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => setConfig({ ...config, mode: m.id as FlyerConfig['mode'] })}
+                      className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                        config.mode === m.id
+                          ? 'bg-orange-500 text-black border-orange-400'
+                          : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs font-semibold">
+                  <span className="text-zinc-400">Duração (máx. 12 s)</span>
+                  <span className="text-white">{durationSec} s</span>
+                </div>
+                <input
+                  type="range"
+                  min={4}
+                  max={MAX_DURATION_SEC}
+                  step={1}
+                  value={durationSec}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      durationInSeconds: Math.min(MAX_DURATION_SEC, Number(e.target.value)),
+                    })
+                  }
+                  className="studio-range w-full"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs font-semibold">
+                  <span className="text-zinc-400">Ritmo dos textos</span>
+                  <span className="text-white">{config.infoStaggerSec.toFixed(2)} s</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.05}
+                  max={0.4}
+                  step={0.05}
+                  value={config.infoStaggerSec}
+                  onChange={(e) =>
+                    setConfig({ ...config, infoStaggerSec: Number(e.target.value) })
+                  }
+                  className="studio-range w-full"
+                />
+              </div>
+
+              <label className="flex items-center justify-between gap-3 pt-3 border-t border-white/[0.08] cursor-pointer">
+                <div>
+                  <span className="text-xs font-bold text-white block">Movimento suave</span>
+                  <span className="text-[11px] text-zinc-500">Mais fluido nas transições</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={config.motionBlur.enabled}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      motionBlur: { ...config.motionBlur, enabled: e.target.checked },
+                    })
+                  }
+                  className="w-5 h-5 accent-orange-500 rounded"
+                />
+              </label>
+            </div>
+          )}
         </section>
       </main>
 
