@@ -1,0 +1,25 @@
+# Dependências e builds
+node_modules/
+dist/
+out/
+.remotion/
+
+# Uploads temporários e PSDs pesados (>100MB não sobem no GitHub)
+uploads/
+public/uploads/
+*.psd
+*.psb
+*.mp4
+*.mov
+*.raw
+*.wav
+
+# Logs e sistema
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.local
+
+# Skills instaladas localmente (opcional)
+.agents/
