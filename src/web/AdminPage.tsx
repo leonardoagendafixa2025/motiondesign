@@ -38,8 +38,6 @@ import type {
   LayerRole,
   OverlayEffect,
 } from '../types';
-import { parsePsdInBrowser } from './browserPsd';
-import { renderVideoInBrowser } from './browserRender';
 import { MUSIC_GALLERY, type MusicTrack } from './musicGallery';
 import {
   consumeQuota,
@@ -386,6 +384,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           audio: { ...prev.audio, src: null, beatTimesSec: [] },
         }));
       } else {
+        const { parsePsdInBrowser } = await import('./browserPsd');
         const parsed = await parsePsdInBrowser(file, (msg) => setBusyMessage(msg));
         const fmt = detectBestFormat(parsed.flyerAspectRatio);
         setConfig((prev) => ({
@@ -523,6 +522,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         ...config,
         durationInSeconds: Math.min(MAX_DURATION_SEC, config.durationInSeconds),
       };
+      const { renderVideoInBrowser } = await import('./browserRender');
       const result = await renderVideoInBrowser(safeConfig, (pct) => {
         setRenderProgress(pct);
       });

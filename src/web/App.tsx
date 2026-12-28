@@ -1,9 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { LandingPage } from './LandingPage';
-import { AdminPage } from './AdminPage';
-import { SuperAdminPage } from './SuperAdminPage';
 import type { FlyerConfig } from '../types';
 import { flyerConfig as fallbackConfig } from '../flyer.config';
+
+const AdminPage = lazy(() =>
+  import('./AdminPage').then((m) => ({ default: m.AdminPage }))
+);
+const SuperAdminPage = lazy(() =>
+  import('./SuperAdminPage').then((m) => ({ default: m.SuperAdminPage }))
+);
 
 const normalizeFallback = (): FlyerConfig => ({
   ...fallbackConfig,
@@ -30,6 +35,12 @@ const parseRoute = (): Route => {
   }
   return 'home';
 };
+
+const PageLoader = () => (
+  <div className="min-h-screen bg-[#060608] text-white flex items-center justify-center">
+    <div className="w-8 h-8 rounded-full border-2 border-orange-500/30 border-t-orange-500 animate-spin" />
+  </div>
+);
 
 export const App: React.FC = () => {
   const [route, setRoute] = useState<Route>(parseRoute);
@@ -58,11 +69,19 @@ export const App: React.FC = () => {
   };
 
   if (route === 'super') {
-    return <SuperAdminPage onBackHome={() => go('home')} />;
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <SuperAdminPage onBackHome={() => go('home')} />
+      </Suspense>
+    );
   }
 
   if (route === 'admin') {
-    return <AdminPage initialConfig={demoConfig} onBackHome={() => go('home')} />;
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <AdminPage initialConfig={demoConfig} onBackHome={() => go('home')} />
+      </Suspense>
+    );
   }
 
   return <LandingPage demoConfig={demoConfig} onOpenAdmin={() => go('admin')} />;
