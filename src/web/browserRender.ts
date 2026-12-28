@@ -1,4 +1,5 @@
 import { computeTimeline, getLayersByRole } from '../timeline';
+import { getPreset } from '../presets';
 import type { FlyerConfig, FlyerLayer } from '../types';
 
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -97,6 +98,7 @@ export const renderVideoInBrowser = async (
   };
 
   const timeline = computeTimeline(config);
+  const preset = getPreset(config.preset);
   const totalFrames = timeline.totalFrames;
 
   // Carrega imagens
@@ -274,16 +276,24 @@ export const renderVideoInBrowser = async (
           ctx.translate((1 - p) * ox, (1 - p) * oy);
           drawContain(ctx, img, boxX, boxY, boxW, boxH);
         } else if (layer.role === 'hero') {
-          const start = timeline.hero.startFrame;
-          const dur = Math.max(18, Math.round(timeline.hero.durationFrames * 0.75));
+          const start =
+            timeline.hero.startFrame +
+            Math.round(idxInRole * preset.heroStaggerSec * fps);
+          const dur = Math.max(15, Math.round(fps * (preset.id === 'luxury' ? 0.85 : 0.6)));
           const p = easeOutCubic(clamp01((frame - start) / dur));
           if (p <= 0) {
             ctx.restore();
             continue;
           }
-          const s = 0.9 + 0.1 * p;
+          const sideOffset =
+            layer.enterFrom === 'left'
+              ? -75
+              : layer.enterFrom === 'right'
+              ? 75
+              : 0;
+          const s = preset.heroScaleFrom + (1 - preset.heroScaleFrom) * p;
           ctx.globalAlpha = clamp01(p * 1.25);
-          ctx.translate(cx, cy + (1 - p) * 65);
+          ctx.translate(cx + (1 - p) * sideOffset, cy + (1 - p) * 90);
           ctx.scale(s, s);
           ctx.translate(-cx, -cy);
           drawContain(ctx, img, boxX, boxY, boxW, boxH);
@@ -318,6 +328,22 @@ export const renderVideoInBrowser = async (
       }
     }
     ctx.restore();
+
+    // Vinheta cinematográfica do preset
+    if (preset.vignette > 0) {
+      const vg = ctx.createRadialGradient(
+        W / 2,
+        H * 0.48,
+        W * 0.35,
+        W / 2,
+        H * 0.48,
+        Math.max(W, H) * 0.72
+      );
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, `rgba(0,0,0,${preset.vignette})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Crossfade suave para original.png parado no final
     const holdOpacity = easeInOutCubic(

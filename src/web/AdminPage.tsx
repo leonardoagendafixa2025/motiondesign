@@ -23,7 +23,8 @@ import {
   X,
 } from 'lucide-react';
 import { FlyerComposition } from '../FlyerComposition';
-import type { EnterDirection, FlyerConfig, FlyerLayer, LayerRole } from '../types';
+import { ANIMATION_PRESETS } from '../presets';
+import type { AnimationPreset, EnterDirection, FlyerConfig, FlyerLayer, LayerRole } from '../types';
 import { parsePsdInBrowser } from './browserPsd';
 import { renderVideoInBrowser } from './browserRender';
 import { MUSIC_GALLERY, type MusicTrack } from './musicGallery';
@@ -816,6 +817,41 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             <h2 className="font-display text-sm font-bold text-white">
               Ajustes rápidos
             </h2>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-zinc-400">
+                Estilo da animação
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(Object.values(ANIMATION_PRESETS)).map((p) => {
+                  const active = (config.preset || 'impact') === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() =>
+                        setConfig({ ...config, preset: p.id as AnimationPreset })
+                      }
+                      className={`py-2 px-2.5 rounded-xl text-left border transition-all ${
+                        active
+                          ? 'bg-orange-500 text-black border-orange-400 shadow-[0_0_20px_rgba(249,115,22,0.3)]'
+                          : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
+                      }`}
+                    >
+                      <span className="block text-xs font-bold leading-tight">
+                        {p.label}
+                      </span>
+                      <span
+                        className={`block text-[10px] mt-0.5 truncate ${
+                          active ? 'text-black/75' : 'text-zinc-500'
+                        }`}
+                      >
+                        {p.tagline}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-zinc-400">

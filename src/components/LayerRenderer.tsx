@@ -10,6 +10,7 @@ import {
 import { resolveAssetSrc } from '../assetSrc';
 import type { FlyerLayer } from '../types';
 import type { PhaseRange } from '../timeline';
+import type { PresetConfig } from '../presets';
 import { snapToBeat } from '../timeline';
 
 interface LayerRendererProps {
@@ -21,6 +22,7 @@ interface LayerRendererProps {
   beatTimesSec?: number[];
   totalFrames: number;
   assembleStartFrame: number;
+  preset: PresetConfig;
 }
 
 const getEnterVector = (
@@ -56,6 +58,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   beatTimesSec,
   totalFrames,
   assembleStartFrame,
+  preset,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -81,7 +84,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     pointerEvents: 'none',
   };
 
-  // Fator de assentamento: vai suavemente a 0 quando entra na fase de montagem final
+  // Fator de assentamento: suavemente vai a 0 na fase de montagem final
   const settle = interpolate(
     frame,
     [Math.max(0, assembleStartFrame - 12), assembleStartFrame + 18],
@@ -93,20 +96,20 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     }
   );
 
-  // 1. FUNDO: zoom lento cinematográfico 115% -> 100% + micro drift
+  // 1. FUNDO: zoom lento guiado pelo preset + micro drift
   if (layer.role === 'background') {
-    const scale = interpolate(frame, [0, totalFrames], [1.15, 1.0], {
+    const scale = interpolate(frame, [0, totalFrames], [preset.bgZoomFrom, 1.0], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-    const driftX = Math.sin(frame / (fps * 2.2)) * 8 * settle;
+    const driftX = Math.sin(frame / (fps * 2.2)) * (preset.id === 'clean' ? 0 : 8) * settle;
     const opacity = interpolate(frame, [0, Math.max(8, fps * 0.35)], [0, layer.opacity ?? 1], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-    const blur = interpolate(frame, [0, Math.round(fps * 0.6)], [10, 0], {
+    const blur = interpolate(frame, [0, Math.round(fps * 0.6)], [preset.entryBlur, 0], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
@@ -126,10 +129,12 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // Calcula início individual de cada camada
+  // Calcula início individual respeitando ordem e preset
   const baseStaggerFrames =
     layer.role === 'info'
       ? Math.round(indexInRole * infoStaggerSec * fps)
+      : layer.role === 'hero'
+      ? Math.round(indexInRole * preset.heroStaggerSec * fps)
       : Math.round(indexInRole * 0.14 * fps);
 
   let startFrame = phase.startFrame + baseStaggerFrames;
@@ -139,14 +144,14 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     beatTimesSec[layer.beatIndex] !== undefined
   ) {
     startFrame = Math.round(beatTimesSec[layer.beatIndex] * fps);
-  } else if (beatTimesSec && beatTimesSec.length > 0 && layer.role !== 'info') {
+  } else if (beatTimesSec && beatTimesSec.length > 0 && layer.role !== 'info' && layer.role !== 'hero') {
     startFrame = snapToBeat(startFrame, fps, beatTimesSec, 0.25);
   }
 
   const localFrame = frame - startFrame;
   const maxOpacity = layer.opacity ?? 1;
 
-  // 2. ENFEITES (ex.: holofotes, ringue, fumaça): entram pelas bordas com mola + micro-rotação + respiração
+  // 2. ENFEITES (holofotes, ringue, fumaça): entram pelas bordas com mola + pulso de luz
   if (layer.role === 'ornament') {
     const vec = getEnterVector(layer.enterFrom, indexInRole);
     const progress = spring({
@@ -161,15 +166,14 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     });
     const tx = interpolate(progress, [0, 1], [vec.x, 0]);
     const ty = interpolate(progress, [0, 1], [vec.y, 0]);
-    const rot = interpolate(progress, [0, 1], [vec.rot, 0]);
-    // Pulso de luz sutil para enfeites superiores (ex.: holofotes)
+    const rot = interpolate(progress, [0, 1], [preset.id === 'luxury' ? 0 : vec.rot, 0]);
     const breathe =
-      layer.enterFrom === 'top'
+      layer.enterFrom === 'top' && preset.id !== 'clean'
         ? 1 + Math.sin((frame + indexInRole * 12) / (fps * 0.9)) * 0.015 * settle
         : 1;
     const brightness =
-      layer.enterFrom === 'top'
-        ? 1 + Math.max(0, Math.sin((frame + indexInRole * 8) / (fps * 0.75))) * 0.12 * settle
+      layer.enterFrom === 'top' && preset.id !== 'clean'
+        ? 1 + Math.max(0, Math.sin((frame + indexInRole * 8) / (fps * 0.75))) * 0.14 * settle
         : 1;
 
     return (
@@ -186,23 +190,33 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // 3. IMAGEM PRINCIPAL (HERO): sobe com força, cresce 90% -> 100%, foco blur -> nítido + flutuação cinematográfica
+  // 3. IMAGEM PRINCIPAL (HERO): cada lutador/sujeito entra INDIVIDUALMENTE com profundidade!
   if (layer.role === 'hero') {
-    const enterDur = Math.max(18, Math.round(phase.durationFrames * 0.72));
+    const enterDur = Math.max(15, Math.round(fps * (preset.id === 'luxury' ? 0.85 : 0.6)));
     const t = interpolate(localFrame, [0, enterDur], [0, 1], {
-      easing: Easing.out(Easing.exp),
+      easing: preset.id === 'luxury' ? Easing.out(Easing.cubic) : Easing.out(Easing.exp),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-    const scale = interpolate(t, [0, 1], [0.88, 1.0]);
-    const ty = interpolate(t, [0, 1], [85, 0]);
-    const floatY = localFrame > enterDur ? Math.sin((frame - startFrame) / (fps * 1.1)) * 5 * settle : 0;
-    const blur = interpolate(localFrame, [0, Math.min(14, enterDur)], [12, 0], {
+    const sideOffset =
+      layer.enterFrom === 'left'
+        ? -75
+        : layer.enterFrom === 'right'
+        ? 75
+        : 0;
+    const scale = interpolate(t, [0, 1], [preset.heroScaleFrom, 1.0]);
+    const tx = interpolate(t, [0, 1], [sideOffset, 0]);
+    const ty = interpolate(t, [0, 1], [preset.id === 'luxury' ? 50 : 95, 0]);
+    const floatY =
+      localFrame > enterDur && preset.id !== 'clean'
+        ? Math.sin((frame + indexInRole * 11) / (fps * 1.15)) * (4 + (indexInRole % 2) * 2) * settle
+        : 0;
+    const blur = interpolate(localFrame, [0, Math.min(12, enterDur)], [preset.entryBlur, 0], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-    const opacity = interpolate(localFrame, [0, Math.min(12, enterDur)], [0, maxOpacity], {
+    const opacity = interpolate(localFrame, [0, Math.min(10, enterDur)], [0, maxOpacity], {
       easing: Easing.out(Easing.quad),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
@@ -214,7 +228,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
           ...boxStyle,
           opacity,
           filter: blur > 0.2 ? `blur(${blur}px)` : undefined,
-          transform: `translate3d(0, ${ty + floatY}px, 0) scale(${scale})`,
+          transform: `translate3d(${tx}px, ${ty + floatY}px, 0) scale(${scale})`,
         }}
       >
         <Img src={resolveAssetSrc(layer.src)} style={imgStyle} />
@@ -222,25 +236,24 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // 4. TÍTULO: entrada explosiva 0% -> 112% -> 100% com mola + foco rápido + brilho
+  // 4. TÍTULO: mola guiada pelo preset + rotação sutil + flash no pico
   if (layer.role === 'title') {
     const spr = spring({
       frame: Math.max(0, localFrame),
       fps,
-      config: { damping: 9, stiffness: 155, mass: 0.8 },
+      config: preset.titleSpring,
     });
-    const scale = localFrame < 0 ? 0 : Math.min(1.13, spr);
-    const rot = interpolate(
-      localFrame,
-      [0, 10, 22],
-      [-2.5, 0.8, 0],
-      {
-        easing: Easing.out(Easing.cubic),
-        extrapolateLeft: 'clamp',
-        extrapolateRight: 'clamp',
-      }
-    );
-    const blur = interpolate(localFrame, [0, 8], [14, 0], {
+    const maxScale = preset.id === 'luxury' ? 1.05 : 1.13;
+    const scale = localFrame < 0 ? 0 : Math.min(maxScale, spr);
+    const rot =
+      preset.id === 'luxury' || preset.id === 'clean'
+        ? 0
+        : interpolate(localFrame, [0, 10, 22], [-2.8, 0.8, 0], {
+            easing: Easing.out(Easing.cubic),
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          });
+    const blur = interpolate(localFrame, [0, 8], [preset.entryBlur + 2, 0], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
@@ -250,11 +263,13 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-    // Flash sutil no pico do impacto do título
-    const glowBoost = interpolate(localFrame, [4, 9, 22], [1, 1.32, 1], {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
+    const glowBoost =
+      preset.titleFlash > 0
+        ? interpolate(localFrame, [4, 9, 22], [1, 1 + preset.titleFlash * 1.4, 1], {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          })
+        : 1;
 
     return (
       <div
@@ -273,14 +288,16 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // 5. INFORMAÇÕES: entrada precisa individual (sobe 40px + micro-escala + foco nítido + direção alternada sutil)
+  // 5. INFORMAÇÕES: cada texto entra com direção alternada + mola + foco nítido
   const spr = spring({
     frame: Math.max(0, localFrame),
     fps,
-    config: { damping: 16, stiffness: 145, mass: 0.75 },
+    config: { damping: preset.id === 'luxury' ? 19 : 15, stiffness: 145, mass: 0.75 },
   });
   const sideBias =
-    layer.enterFrom === 'left'
+    preset.id === 'clean'
+      ? 0
+      : layer.enterFrom === 'left'
       ? -28
       : layer.enterFrom === 'right'
       ? 28
@@ -289,8 +306,8 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
       : 14;
   const tx = interpolate(spr, [0, 1], [sideBias, 0]);
   const ty = interpolate(spr, [0, 1], [40, 0]);
-  const scale = interpolate(spr, [0, 1], [0.92, 1.0]);
-  const blur = interpolate(localFrame, [0, 10], [8, 0], {
+  const scale = interpolate(spr, [0, 1], [preset.id === 'clean' ? 0.96 : 0.92, 1.0]);
+  const blur = interpolate(localFrame, [0, 10], [Math.max(0, preset.entryBlur - 4), 0], {
     easing: Easing.out(Easing.cubic),
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',

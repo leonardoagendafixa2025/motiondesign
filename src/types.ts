@@ -1,5 +1,7 @@
 export type LayerRole = 'background' | 'ornament' | 'hero' | 'title' | 'info';
 
+export type AnimationPreset = 'impact' | 'beat' | 'luxury' | 'clean';
+
 export type EnterDirection = 'left' | 'right' | 'top' | 'bottom' | 'auto';
 
 export interface FlyerLayer {
@@ -76,6 +78,8 @@ export interface FlyerConfig {
   flyerAspectRatio?: number;
   /** Modo de animação: 'auto' detecta se há camadas; 'layers' usa camadas; 'blocks' revela o original por blocos */
   mode: 'auto' | 'layers' | 'blocks';
+  /** Preset de direção de arte (Impacto, Batida/Funk, Luxo, Clean) */
+  preset?: AnimationPreset;
   /** Lista de camadas em PNG exportadas do flyer */
   layers: FlyerLayer[];
   /** Porcentagens padrão da linha do tempo (0 a 100) */

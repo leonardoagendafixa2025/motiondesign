@@ -19,10 +19,10 @@ export const flyerConfig: FlyerConfig = {
   // Dimensões do PSD (2625x3375 -> 1080x1389)
   flyerAspectRatio: 1080 / 1389,
 
-  // Usa camadas extraídas do PSD
   mode: 'layers',
+  preset: 'impact',
 
-  // Lista de camadas em PNG (todas já posicionadas no canvas do flyer)
+  // Lista de camadas em PNG (os 5 lutadores agora entram um por um!)
   layers: [
     {
       id: 'fundo',
@@ -48,11 +48,49 @@ export const flyerConfig: FlyerConfig = {
       zIndex: 3,
     },
     {
-      id: 'lutadores',
-      src: 'flyer/03_hero_lutadores.png',
+      id: 'lutador-1',
+      src: 'flyer/03a_lutador_1.png',
       role: 'hero',
-      label: 'Grupo dos 5 lutadores',
+      label: 'Lutador 1 (topo)',
+      enterFrom: 'bottom',
+      order: 0,
       zIndex: 4,
+    },
+    {
+      id: 'lutador-2',
+      src: 'flyer/03b_lutador_2.png',
+      role: 'hero',
+      label: 'Lutador 2 (esquerda alta)',
+      enterFrom: 'left',
+      order: 1,
+      zIndex: 5,
+    },
+    {
+      id: 'lutador-3',
+      src: 'flyer/03c_lutador_3.png',
+      role: 'hero',
+      label: 'Lutador 3 (direita)',
+      enterFrom: 'right',
+      order: 2,
+      zIndex: 6,
+    },
+    {
+      id: 'lutador-4',
+      src: 'flyer/03d_lutador_4.png',
+      role: 'hero',
+      label: 'Lutador 4 (esquerda baixa)',
+      enterFrom: 'left',
+      order: 3,
+      zIndex: 7,
+    },
+    {
+      id: 'lutador-5',
+      src: 'flyer/03e_lutador_5.png',
+      role: 'hero',
+      label: 'Lutador 5 (frente central)',
+      enterFrom: 'bottom',
+      order: 4,
+      zIndex: 8,
     },
     {
       id: 'ringue',
@@ -61,7 +99,7 @@ export const flyerConfig: FlyerConfig = {
       label: 'Ringue (em primeiro plano)',
       enterFrom: 'bottom',
       order: 1,
-      zIndex: 5,
+      zIndex: 9,
     },
     {
       id: 'info-estadio',

@@ -12,14 +12,39 @@ import { CameraMotionBlur } from '@remotion/motion-blur';
 import { resolveAssetSrc } from './assetSrc';
 import type { FlyerConfig } from './types';
 import { computeTimeline, getLayersByRole } from './timeline';
+import { getPreset } from './presets';
 import { LayerRenderer } from './components/LayerRenderer';
 import { BlocksReveal } from './components/BlocksReveal';
+import { StudioEffects } from './components/StudioEffects';
+
+/**
+ * Calcula um pulso suave (0 -> 1 -> 0) sempre que o frame passa perto de uma batida da música.
+ */
+const getBeatPulse = (
+  frame: number,
+  fps: number,
+  beatTimesSec: number[] | undefined,
+  activeFactor: number
+): number => {
+  if (!beatTimesSec || beatTimesSec.length === 0 || activeFactor <= 0.01) return 0;
+  const t = frame / fps;
+  let maxPulse = 0;
+  for (const beat of beatTimesSec) {
+    const dt = t - beat;
+    if (dt >= 0 && dt < 0.22) {
+      const p = Math.exp(-dt * 16);
+      if (p > maxPulse) maxPulse = p;
+    }
+  }
+  return maxPulse * activeFactor;
+};
 
 export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
   config,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const preset = useMemo(() => getPreset(config.preset), [config.preset]);
 
   const visibleLayers = useMemo(
     () => config.layers.filter((l) => l.visible !== false),
@@ -57,25 +82,50 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
     [visibleLayers]
   );
 
-  // Micro-impacto de câmera exatamente quando o título bate na tela!
+  // Fator que desacelera efeitos quando o flyer trava parado para leitura
+  const activeFactor = interpolate(
+    frame,
+    [Math.max(0, timeline.assemble.startFrame - 8), timeline.holdOriginal.startFrame],
+    [1, 0],
+    {
+      easing: Easing.out(Easing.cubic),
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }
+  );
+
+  // Pulso reativo na batida da música!
+  const beatPulse = getBeatPulse(frame, fps, config.audio.beatTimesSec, activeFactor);
+  const beatScale = 1 + beatPulse * preset.beatPulseScale;
+  const beatGlow = beatPulse * preset.beatPulseGlow;
+
+  // Micro-impacto de câmera no instante em que o título bate na tela
   const titleImpactFrame = timeline.title.startFrame + 6;
   const dtTitle = frame - titleImpactFrame;
   const cameraShakeAmp =
-    !timeline.useBlocksMode && timeline.hasRole.title && dtTitle >= 0 && dtTitle <= 14
-      ? Math.exp(-dtTitle * 0.28) * 6
+    !timeline.useBlocksMode &&
+    timeline.hasRole.title &&
+    preset.shakeAmp > 0 &&
+    dtTitle >= 0 &&
+    dtTitle <= 14
+      ? Math.exp(-dtTitle * 0.28) * preset.shakeAmp
       : 0;
   const shakeX = cameraShakeAmp ? Math.sin(dtTitle * 2.9) * cameraShakeAmp : 0;
   const shakeY = cameraShakeAmp ? Math.cos(dtTitle * 3.4) * cameraShakeAmp * 0.7 : 0;
   const punchScale =
-    !timeline.useBlocksMode && timeline.hasRole.title && dtTitle >= -2 && dtTitle <= 18
-      ? interpolate(dtTitle, [-2, 4, 18], [1.0, 1.028, 1.0], {
+    !timeline.useBlocksMode &&
+    timeline.hasRole.title &&
+    preset.punchScale > 1 &&
+    dtTitle >= -2 &&
+    dtTitle <= 18
+      ? interpolate(dtTitle, [-2, 4, 18], [1.0, preset.punchScale, 1.0], {
           easing: Easing.out(Easing.cubic),
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
         })
       : 1.0;
 
-  // Crossfade suave entre a animação montada e o original.png parado (sem corte seco)
+  // Crossfade suave entre a animação montada e o original.png parado
   const originalOpacity = interpolate(
     frame,
     [timeline.assemble.startFrame, timeline.holdOriginal.startFrame],
@@ -87,7 +137,6 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
     }
   );
 
-  // Leve respiro na montagem antes de travar totalmente parado em 100%
   const assemblyScale = interpolate(
     frame,
     [timeline.assemble.startFrame, timeline.holdOriginal.startFrame],
@@ -99,7 +148,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
     }
   );
 
-  // Feixe de luz diagonal sutil unindo todas as camadas na montagem final
+  // Feixe de luz diagonal sutil na montagem final
   const sweepProgress = interpolate(
     frame,
     [timeline.assemble.startFrame, timeline.assemble.endFrame],
@@ -117,23 +166,21 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
       timeline.assemble.startFrame + Math.round(timeline.assemble.durationFrames * 0.45),
       timeline.assemble.endFrame,
     ],
-    [0, 0.32, 0],
+    [0, preset.sweepOpacity, 0],
     {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     }
   );
 
-  // Micro-bloom quente no instante em que o título entra
   const titleFlashOpacity =
-    !timeline.useBlocksMode && timeline.hasRole.title
-      ? interpolate(dtTitle, [0, 3, 14], [0, 0.16, 0], {
+    !timeline.useBlocksMode && timeline.hasRole.title && preset.titleFlash > 0
+      ? interpolate(dtTitle, [0, 3, 14], [0, preset.titleFlash, 0], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
         })
       : 0;
 
-  // Volume do áudio com fade-out suave no final
   const fadeOutFrames = Math.round((config.audio.fadeOutSec ?? 1.2) * fps);
   const audioVolume = (f: number) => {
     const base = config.audio.volume ?? 0.85;
@@ -152,11 +199,10 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
         alignItems: 'center',
         justifyContent: 'center',
         transform: `translate3d(${shakeX}px, ${shakeY}px, 0) scale(${
-          assemblyScale * punchScale
+          assemblyScale * punchScale * beatScale
         })`,
       }}
     >
-      {/* Container do flyer preenchendo 100% da tela */}
       <div
         style={{
           position: 'relative',
@@ -180,6 +226,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
+                preset={preset}
               />
             ))}
 
@@ -194,6 +241,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
+                preset={preset}
               />
             ))}
 
@@ -208,6 +256,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
+                preset={preset}
               />
             ))}
 
@@ -222,6 +271,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
+                preset={preset}
               />
             ))}
 
@@ -236,12 +286,20 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
+                preset={preset}
               />
             ))}
           </>
         )}
 
-        {/* Flash quente sutil no impacto do título */}
+        {/* Acabamento de estúdio (vinheta, partículas, grão, pulso de luz) */}
+        <StudioEffects
+          preset={preset}
+          assembleStartFrame={timeline.assemble.startFrame}
+          beatGlowIntensity={beatGlow}
+        />
+
+        {/* Flash quente no impacto do título */}
         {titleFlashOpacity > 0.005 ? (
           <div
             style={{
@@ -294,7 +352,6 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
         sceneContent
       )}
 
-      {/* Transição suave para o original.png parado no final */}
       <AbsoluteFill
         style={{
           opacity: originalOpacity,
