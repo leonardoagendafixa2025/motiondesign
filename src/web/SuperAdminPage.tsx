@@ -429,8 +429,8 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
           })}
         </div>
 
-        {/* Navegação de Abas */}
-        <div className="flex flex-wrap gap-2">
+        {/* Navegação de Abas (scroll horizontal limpo no celular) */}
+        <div className="flex gap-2 overflow-x-auto pb-1 flex-nowrap sm:flex-wrap thin-scroll -mx-1 px-1">
           {[
             { id: 'overview' as const, icon: BarChart3, label: 'Visão geral' },
             { id: 'orders' as const, icon: CreditCard, label: `Pedidos (${stats.orders.length})` },
@@ -444,7 +444,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition-all ${
+                className={`shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-full text-xs font-bold border transition-all ${
                   tab === t.id
                     ? 'bg-orange-500 text-black border-orange-400'
                     : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'

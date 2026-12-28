@@ -609,10 +609,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </div>
       )}
 
-      {/* Estúdio em 3 colunas */}
-      <main className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      {/* Estúdio em 3 colunas (Mobile-first: Prévia no topo no celular!) */}
+      <main className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         {/* Esquerda: Uploads & Partes */}
-        <section className="lg:col-span-4 space-y-4">
+        <section className="order-2 lg:order-1 lg:col-span-4 space-y-4 min-w-0">
           <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
@@ -887,8 +887,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </section>
 
-        {/* Centro: Player ao vivo */}
-        <section className="lg:col-span-5 flex flex-col items-center">
+        {/* Centro: Player ao vivo (primeiro no celular!) */}
+        <section className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center w-full min-w-0">
           <div className="w-full max-w-[395px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)] transition-all duration-300">
             <div
               className="rounded-[26px] overflow-hidden bg-black transition-all duration-300"
@@ -912,7 +912,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </section>
 
         {/* Direita: Galeria de Músicas (em cima!) + Ajustes rápidos */}
-        <section className="lg:col-span-3 space-y-4">
+        <section className="order-3 lg:col-span-3 space-y-4 min-w-0">
           {/* Galeria de Músicas por Ritmo */}
           <div
             id="galeria-musicas"
