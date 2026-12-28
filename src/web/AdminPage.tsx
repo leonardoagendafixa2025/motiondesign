@@ -209,7 +209,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const [authUser, setAuthUser] = useState<{ id: string; email: string } | null>(() => {
+  const [authUser, setAuthUser] = useState<{
+    id: string;
+    email: string;
+    phone?: string | null;
+  } | null>(() => {
     try {
       const saved = localStorage.getItem('mf_user');
       return saved ? JSON.parse(saved) : null;
@@ -220,6 +224,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'register' | 'login' | 'reset' | 'reset_confirm'>('register');
   const [authEmail, setAuthEmail] = useState('');
+  const [authPhone, setAuthPhone] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authShowPassword, setAuthShowPassword] = useState(false);
   const [resetCode, setResetCode] = useState('');
@@ -289,6 +294,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         body: JSON.stringify({
           action: authMode,
           email: authEmail,
+          phone: authPhone,
           password: authPassword,
           deviceId: getOrCreateDeviceId(),
         }),
@@ -646,7 +652,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setPayLoading(true);
     setErrorMsg(null);
     try {
-      const url = await createInfinitePayCheckout();
+      const url = await createInfinitePayCheckout({
+        email: authUser?.email,
+        phone: authUser?.phone,
+      });
       window.location.href = url;
     } catch (e) {
       setErrorMsg(
@@ -1546,6 +1555,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 />
               </label>
 
+              {authUser && import.meta.env.VITE_TELEGRAM_BOT_USERNAME ? (
+                <div className="pt-3 border-t border-white/[0.08]">
+                  <a
+                    href={`https://t.me/${String(import.meta.env.VITE_TELEGRAM_BOT_USERNAME).replace(/^@/, '')}?start=${authUser.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-xs font-bold transition-all"
+                  >
+                    <Send className="w-4 h-4" />
+                    Conectar meu Telegram (avisos e cupons)
+                  </a>
+                </div>
+              ) : null}
+
               {/* Campo de Cupom Promocional */}
               <div className="pt-3 border-t border-white/[0.08] space-y-2">
                 <label className="text-xs font-bold text-zinc-300 block">
@@ -1703,6 +1726,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 placeholder="Seu e-mail"
                 className="w-full px-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
               />
+
+              {authMode === 'register' && (
+                <input
+                  type="tel"
+                  required
+                  value={authPhone}
+                  onChange={(e) => setAuthPhone(e.target.value)}
+                  placeholder="Seu celular (WhatsApp / Telegram)"
+                  className="w-full px-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                />
+              )}
 
               {authMode === 'reset_confirm' && (
                 <input

@@ -30,8 +30,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { action, email, password, deviceId } = req.body || {};
+    const { action, email, password, phone, deviceId } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
     const cleanPass = String(password || '');
 
     if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -58,6 +59,7 @@ export default async function handler(req, res) {
         method: 'POST',
         body: JSON.stringify({
           email: cleanEmail,
+          phone: cleanPhone || null,
           password_hash: hashPassword(cleanPass),
           ip_hash: ipHash,
           device_hash: deviceHash,
@@ -65,11 +67,11 @@ export default async function handler(req, res) {
       });
       const user = Array.isArray(created) ? created[0] : created;
       await sendTelegramAlert(
-        `👤 <b>Novo cadastro no MotionFlyer!</b>\nE-mail: <b>${cleanEmail}</b>`
+        `👤 <b>Novo cadastro no MotionFlyer!</b>\nE-mail: <b>${cleanEmail}</b>${cleanPhone ? `\nCelular: <b>${cleanPhone}</b>` : ''}`
       );
       return res.status(200).json({
         ok: true,
-        user: { id: user.id, email: user.email },
+        user: { id: user.id, email: user.email, phone: user.phone || cleanPhone || null },
       });
     }
 
@@ -89,7 +91,7 @@ export default async function handler(req, res) {
 
       return res.status(200).json({
         ok: true,
-        user: { id: user.id, email: user.email },
+        user: { id: user.id, email: user.email, phone: user.phone || null },
       });
     }
 

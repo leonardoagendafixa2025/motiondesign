@@ -179,7 +179,7 @@ export default async function handler(req, res) {
       const [quotas, orders, users, campaigns] = await Promise.all([
         sbFetch('usage_quotas?select=*&order=updated_at.desc&limit=200').catch(() => []),
         sbFetch('payment_orders?select=*&order=created_at.desc&limit=200').catch(() => []),
-        sbFetch('user_accounts?select=id,email,telegram_chat_id,created_at,last_login_at&order=created_at.desc&limit=200').catch(() => []),
+        sbFetch('user_accounts?select=id,email,phone,telegram_chat_id,created_at,last_login_at&order=created_at.desc&limit=200').catch(() => []),
         sbFetch('campaigns?select=*&order=created_at.desc&limit=100').catch(() => []),
       ]);
 

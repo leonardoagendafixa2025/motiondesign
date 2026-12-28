@@ -126,12 +126,19 @@ export async function consumeQuota(): Promise<{ ok: boolean; state: QuotaState }
   }
 }
 
-export async function createInfinitePayCheckout(): Promise<string> {
+export async function createInfinitePayCheckout(customer?: {
+  email?: string;
+  phone?: string | null;
+}): Promise<string> {
   const deviceId = getOrCreateDeviceId();
   const res = await fetch('/api/checkout', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ deviceId }),
+    body: JSON.stringify({
+      deviceId,
+      email: customer?.email,
+      phone: customer?.phone || undefined,
+    }),
   });
   const data = await res.json();
   if (!res.ok || !data?.url) {

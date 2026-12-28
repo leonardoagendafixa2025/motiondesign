@@ -34,7 +34,32 @@ export default async function handler(req, res) {
       });
     }
 
-    // Cria link de pagamento na InfinitePay
+    const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+    const rawPhone = String(req.body?.phone || '').replace(/\D/g, '');
+    const customer = {};
+    if (rawEmail && rawEmail.includes('@')) customer.email = rawEmail;
+    if (rawPhone.length >= 10) {
+      customer.phone_number = rawPhone.startsWith('55') ? `+${rawPhone}` : `+55${rawPhone}`;
+    }
+
+    // Cria link de pagamento na InfinitePay (pré-preenchendo e-mail e celular para simplificar!)
+    const ipPayload = {
+      handle,
+      items: [
+        {
+          description: '1 Video Animado - MotionFlyer',
+          price: priceCents,
+          quantity: 1,
+        },
+      ],
+      order_nsu: orderNsu,
+      redirect_url: `${origin}/#/admin?pagamento=ok&order=${orderNsu}`,
+      webhook_url: `${origin}/api/webhook-infinitepay`,
+    };
+    if (Object.keys(customer).length > 0) {
+      ipPayload.customer = customer;
+    }
+
     const ipRes = await fetch('https://api.checkout.infinitepay.io/links', {
       method: 'POST',
       headers: {
@@ -43,19 +68,7 @@ export default async function handler(req, res) {
           ? { 'X-Api-Key': process.env.INFINITEPAY_API_KEY }
           : {}),
       },
-      body: JSON.stringify({
-        handle,
-        items: [
-          {
-            description: '1 Video Animado - MotionFlyer',
-            price: priceCents,
-            quantity: 1,
-          },
-        ],
-        order_nsu: orderNsu,
-        redirect_url: `${origin}/#/admin?pagamento=ok&order=${orderNsu}`,
-        webhook_url: `${origin}/api/webhook-infinitepay`,
-      }),
+      body: JSON.stringify(ipPayload),
     });
 
     const data = await ipRes.json().catch(() => ({}));

@@ -50,6 +50,7 @@ interface AdminStats {
   users: Array<{
     id: string;
     email: string;
+    phone?: string | null;
     created_at: string;
     last_login_at: string;
   }>;
@@ -295,8 +296,8 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
   const handleExportCsv = () => {
     if (!stats) return;
     const rows = [
-      ['Email', 'Cadastro', 'Ultimo Acesso'].join(';'),
-      ...stats.users.map((u) => [u.email, fmtDate(u.created_at), fmtDate(u.last_login_at)].join(';')),
+      ['Email', 'Celular', 'Cadastro', 'Ultimo Acesso'].join(';'),
+      ...stats.users.map((u) => [u.email, u.phone || '', fmtDate(u.created_at), fmtDate(u.last_login_at)].join(';')),
     ];
     const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1029,6 +1030,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                   <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
                     <tr>
                       <th className="px-5 py-3.5">E-mail</th>
+                      <th className="px-5 py-3.5">Celular</th>
                       <th className="px-5 py-3.5">Cadastro</th>
                       <th className="px-5 py-3.5">Último acesso</th>
                     </tr>
@@ -1036,7 +1038,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                   <tbody className="divide-y divide-white/[0.05]">
                     {stats.users.length === 0 ? (
                       <tr>
-                        <td colSpan={3} className="px-5 py-8 text-center text-zinc-500">
+                        <td colSpan={4} className="px-5 py-8 text-center text-zinc-500">
                           Nenhum cadastro ainda.
                         </td>
                       </tr>
@@ -1044,6 +1046,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                       stats.users.map((u) => (
                         <tr key={u.id} className="hover:bg-white/[0.02]">
                           <td className="px-5 py-3.5 font-semibold text-white">{u.email}</td>
+                          <td className="px-5 py-3.5 text-zinc-300 text-xs">{u.phone || '—'}</td>
                           <td className="px-5 py-3.5 text-zinc-400 text-xs">{fmtDate(u.created_at)}</td>
                           <td className="px-5 py-3.5 text-zinc-400 text-xs">{fmtDate(u.last_login_at)}</td>
                         </tr>

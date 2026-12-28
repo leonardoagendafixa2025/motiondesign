@@ -4,6 +4,7 @@
 create table if not exists public.user_accounts (
   id uuid primary key default gen_random_uuid(),
   email text unique not null,
+  phone text,
   password_hash text not null,
   ip_hash text,
   device_hash text,
@@ -12,8 +13,9 @@ create table if not exists public.user_accounts (
   last_login_at timestamptz not null default now()
 );
 
--- Caso a tabela já exista, adicione a coluna com:
+-- Caso a tabela já exista, adicione as colunas com:
 -- alter table public.user_accounts add column if not exists telegram_chat_id text;
+-- alter table public.user_accounts add column if not exists phone text;
 
 alter table public.user_accounts enable row level security;
 
