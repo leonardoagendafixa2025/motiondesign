@@ -19,8 +19,18 @@ function summarize(rows) {
 }
 
 export default async function handler(req, res) {
-  // Se Supabase não estiver configurado na Vercel ainda, retorna modo aberto para não travar testes
+  // Se Supabase não estiver configurado na Vercel ainda, sinaliza configured: false (cliente aplica trava local)
   if (!getSupabaseConfig()) {
+    if (req.method === 'POST' && req.body?.action === 'consume') {
+      return res.status(200).json({
+        ok: true,
+        used: 'unconfigured',
+        freeAvailable: true,
+        paidCredits: 0,
+        canExport: true,
+        configured: false,
+      });
+    }
     return res.status(200).json({
       freeAvailable: true,
       paidCredits: 0,

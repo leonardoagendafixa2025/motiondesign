@@ -6,6 +6,7 @@ export interface QuotaState {
 }
 
 const DEVICE_KEY = 'mf_device_id';
+const LOCAL_USED_KEY = 'mf_free_used_local';
 
 export function getOrCreateDeviceId(): string {
   try {
@@ -14,7 +15,6 @@ export function getOrCreateDeviceId(): string {
       id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
       localStorage.setItem(DEVICE_KEY, id);
     }
-    // Combina com características básicas do navegador (dificulta trocar só em aba anônima)
     const sig = `${screen.width}x${screen.height}_${Intl.DateTimeFormat().resolvedOptions().timeZone}_${navigator.language}`;
     return `${id}_${sig}`;
   } catch {
@@ -22,15 +22,44 @@ export function getOrCreateDeviceId(): string {
   }
 }
 
+const getLocalUsed = (): boolean => {
+  try {
+    return localStorage.getItem(LOCAL_USED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const setLocalUsed = (): void => {
+  try {
+    localStorage.setItem(LOCAL_USED_KEY, '1');
+  } catch {
+    // ignore
+  }
+};
+
 export async function fetchQuota(): Promise<QuotaState> {
   const deviceId = getOrCreateDeviceId();
+  const localUsed = getLocalUsed();
   try {
     const res = await fetch(`/api/quota?deviceId=${encodeURIComponent(deviceId)}`);
-    if (!res.ok) throw new Error('quota fetch failed');
-    return await res.json();
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json')) {
+      throw new Error('api unavailable');
+    }
+    const data = await res.json();
+    // Se servidor ainda não está configurado com Supabase, respeita trava local
+    if (data.configured === false) {
+      return {
+        freeAvailable: !localUsed,
+        paidCredits: 0,
+        canExport: !localUsed,
+        configured: false,
+      };
+    }
+    if (data.freeAvailable === false) setLocalUsed();
+    return data;
   } catch {
-    // Fallback local se API ainda não estiver ativa
-    const localUsed = localStorage.getItem('mf_free_used_local') === '1';
     return {
       freeAvailable: !localUsed,
       paidCredits: 0,
@@ -42,29 +71,54 @@ export async function fetchQuota(): Promise<QuotaState> {
 
 export async function consumeQuota(): Promise<{ ok: boolean; state: QuotaState }> {
   const deviceId = getOrCreateDeviceId();
+  const localUsed = getLocalUsed();
   try {
     const res = await fetch('/api/quota', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'consume', deviceId }),
     });
+    const ct = res.headers.get('content-type') || '';
     if (res.status === 402) {
       const data = await res.json();
+      setLocalUsed();
       return { ok: false, state: data };
     }
-    if (!res.ok) throw new Error('consume failed');
+    if (!res.ok || !ct.includes('application/json')) {
+      throw new Error('api unavailable');
+    }
     const data = await res.json();
+
+    // Se servidor não tem Supabase configurado ainda, aplica trava local imediatamente!
+    if (data.configured === false) {
+      if (localUsed) {
+        return {
+          ok: false,
+          state: { freeAvailable: false, paidCredits: 0, canExport: false, configured: false },
+        };
+      }
+      setLocalUsed();
+      return {
+        ok: true,
+        state: { freeAvailable: false, paidCredits: 0, canExport: false, configured: false },
+      };
+    }
+
+    if (data.ok === false) {
+      setLocalUsed();
+      return { ok: false, state: data };
+    }
+
+    setLocalUsed();
     return { ok: true, state: data };
   } catch {
-    // Fallback local quando rodando sem serverless
-    const localUsed = localStorage.getItem('mf_free_used_local') === '1';
     if (localUsed) {
       return {
         ok: false,
         state: { freeAvailable: false, paidCredits: 0, canExport: false, configured: false },
       };
     }
-    localStorage.setItem('mf_free_used_local', '1');
+    setLocalUsed();
     return {
       ok: true,
       state: { freeAvailable: false, paidCredits: 0, canExport: false, configured: false },
