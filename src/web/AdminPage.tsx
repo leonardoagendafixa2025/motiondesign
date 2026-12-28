@@ -135,7 +135,40 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   });
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [payLoading, setPayLoading] = useState(false);
+  const [couponCode, setCouponCode] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponMsg, setCouponMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [museCopied, setMuseCopied] = useState(false);
+
+  const handleRedeemCoupon = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const code = couponCode.trim().toUpperCase();
+    if (!code) return;
+    setCouponLoading(true);
+    setCouponMsg(null);
+    try {
+      const res = await fetch('/api/redeem-coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, deviceId: getOrCreateDeviceId() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Cupom inválido.');
+      setQuota(data.state);
+      setCouponCode('');
+      setCouponMsg({ ok: true, text: `+${data.bonus} vídeo(s) liberado(s) com sucesso!` });
+      setTimeout(() => {
+        setPayModalOpen(false);
+      }, 900);
+    } catch (err) {
+      setCouponMsg({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Cupom inválido.',
+      });
+    } finally {
+      setCouponLoading(false);
+    }
+  };
 
   const [authUser, setAuthUser] = useState<{ id: string; email: string } | null>(() => {
     try {
@@ -1340,6 +1373,39 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   className="w-5 h-5 accent-orange-500 rounded"
                 />
               </label>
+
+              {/* Campo de Cupom Promocional */}
+              <div className="pt-3 border-t border-white/[0.08] space-y-2">
+                <label className="text-xs font-bold text-zinc-300 block">
+                  Tem um cupom?
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    placeholder="Ex.: SEXTOU1"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-mono text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRedeemCoupon()}
+                    disabled={couponLoading || !couponCode.trim()}
+                    className="px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-orange-500 hover:text-black disabled:opacity-40 text-xs font-bold text-white transition-all"
+                  >
+                    {couponLoading ? '...' : 'Aplicar'}
+                  </button>
+                </div>
+                {couponMsg && (
+                  <p
+                    className={`text-[11px] font-semibold ${
+                      couponMsg.ok ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {couponMsg.text}
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
@@ -1589,6 +1655,34 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 R$ 2,00
               </span>
             </div>
+
+            <form onSubmit={handleRedeemCoupon} className="space-y-1.5">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="Cupom promocional (opcional)"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-mono text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={couponLoading || !couponCode.trim()}
+                  className="px-4 py-2.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.18] disabled:opacity-40 text-xs font-bold text-white transition-all"
+                >
+                  {couponLoading ? '...' : 'Usar'}
+                </button>
+              </div>
+              {couponMsg && (
+                <p
+                  className={`text-[11px] font-semibold ${
+                    couponMsg.ok ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {couponMsg.text}
+                </p>
+              )}
+            </form>
 
             <button
               onClick={handlePayNow}
