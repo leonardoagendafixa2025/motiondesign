@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowUp,
   CheckCircle2,
+  Copy,
   Download,
   Eye,
   EyeOff,
@@ -20,6 +21,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Wand2,
   X,
 } from 'lucide-react';
 import { FlyerComposition } from '../FlyerComposition';
@@ -93,6 +95,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   });
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [payLoading, setPayLoading] = useState(false);
+  const [museCopied, setMuseCopied] = useState(false);
+
+  const handleCopyMusePrompt = async () => {
+    const url = window.location.origin + '/#/admin';
+    const prompt = `Acesse ${url}, envie meu flyer (PSD ou PNG), organize as partes se necessário, escolha o formato ideal (Stories/Reels 1080x1920 ou Feed 1080x1350), selecione o melhor estilo de animação e uma música da galeria que combine, confira a prévia e me avise antes de finalizar o pagamento/download do vídeo MP4.`;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setMuseCopied(true);
+      setTimeout(() => setMuseCopied(false), 2600);
+    } catch {
+      setErrorMsg('Não foi possível copiar automaticamente.');
+    }
+  };
 
   const psdInputRef = useRef<HTMLInputElement>(null);
   const pngInputRef = useRef<HTMLInputElement>(null);
@@ -409,6 +424,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           <button
             onClick={handleExport}
             disabled={renderProgress !== null}
+            aria-label="Baixar vídeo MP4 pronto"
             className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_30px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all active:scale-[0.97]"
           >
             {renderProgress !== null ? (
@@ -500,6 +516,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               />
               <button
                 onClick={() => psdInputRef.current?.click()}
+                aria-label="Enviar arquivo Photoshop PSD"
                 className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-500/60 hover:bg-orange-500/10 transition-all min-h-[92px]"
               >
                 <Layers className="w-5 h-5 text-orange-400" />
@@ -520,6 +537,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               />
               <button
                 onClick={() => pngInputRef.current?.click()}
+                aria-label="Enviar imagens PNG em camadas ou imagem única"
                 className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-500/60 hover:bg-orange-500/10 transition-all min-h-[92px]"
               >
                 <ImagePlus className="w-5 h-5 text-rose-400" />
@@ -556,6 +574,40 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             <p className="text-[11px] text-zinc-500 px-1">
               Tudo fica no seu navegador — seus arquivos não são enviados para nenhum lugar.
             </p>
+          </div>
+
+          {/* Atalho opcional: Usar com seu Muse da Meta */}
+          <div className="rounded-3xl p-4 bg-gradient-to-br from-violet-500/10 via-white/[0.02] to-sky-500/10 border border-violet-400/20 backdrop-blur-xl space-y-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0">
+                <Wand2 className="w-3.5 h-3.5" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-white leading-tight">
+                  Usar com seu Muse (Meta)
+                </p>
+                <p className="text-[10px] text-zinc-400">
+                  Deixe seu assistente montar tudo por você
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={handleCopyMusePrompt}
+              aria-label="Copiar comando pronto para o Meta Muse"
+              className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 text-xs font-bold text-white transition-all"
+            >
+              {museCopied ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Comando copiado! Cole no seu Muse</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-violet-300" />
+                  <span>Copiar comando para o Muse</span>
+                </>
+              )}
+            </button>
           </div>
 
           <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl">
