@@ -15,6 +15,7 @@ import {
   Layers,
   Loader2,
   Lock,
+  LogOut,
   Music,
   Pause,
   Play,
@@ -145,17 +146,71 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   });
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [authMode, setAuthMode] = useState<'register' | 'login' | 'reset' | 'reset_confirm'>('register');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [authShowPassword, setAuthShowPassword] = useState(false);
+  const [resetCode, setResetCode] = useState('');
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const handleUserLogout = () => {
+    try {
+      localStorage.removeItem('mf_user');
+    } catch {
+      // ignore
+    }
+    setAuthUser(null);
+  };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthLoading(true);
     setAuthError(null);
+    setAuthNotice(null);
     try {
+      if (authMode === 'reset') {
+        const res = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'reset_request', email: authEmail }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro ao solicitar código.');
+        setAuthNotice(
+          data.sentTo === 'telegram'
+            ? 'Enviamos um código de 6 dígitos no seu Telegram!'
+            : 'Pedido registrado! Peça o código ao suporte no Telegram para criar sua nova senha.'
+        );
+        setAuthMode('reset_confirm');
+        return;
+      }
+
+      if (authMode === 'reset_confirm') {
+        const res = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'reset_confirm',
+            email: authEmail,
+            code: resetCode,
+            newPassword: authPassword,
+            deviceId: getOrCreateDeviceId(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.user) {
+          throw new Error(data.error || 'Código inválido.');
+        }
+        setAuthUser(data.user);
+        localStorage.setItem('mf_user', JSON.stringify(data.user));
+        setAuthModalOpen(false);
+        setAuthPassword('');
+        setResetCode('');
+        return;
+      }
+
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -178,7 +233,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       }
       setAuthModalOpen(false);
       setAuthPassword('');
-      // Se já usou o grátis e não tem crédito, leva direto para o modal de R$ 2,00
       if (!quota.freeAvailable && quota.paidCredits <= 0) {
         setPayModalOpen(true);
       }
@@ -527,6 +581,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.06] border border-white/10 text-zinc-300 truncate max-w-[170px]">
                 {authUser.email}
               </span>
+              <button
+                onClick={handleUserLogout}
+                title="Sair da conta"
+                className="p-1.5 rounded-full bg-white/[0.06] hover:bg-rose-500/20 border border-white/10 text-zinc-400 hover:text-rose-300 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
             </div>
           ) : null}
 
@@ -1361,6 +1422,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </button>
             </div>
 
+            {authNotice && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs font-medium">
+                {authNotice}
+              </div>
+            )}
+
             {authError && (
               <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-medium">
                 {authError}
@@ -1376,15 +1443,64 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 placeholder="Seu e-mail"
                 className="w-full px-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
               />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                placeholder="Senha (mínimo 6 caracteres)"
-                className="w-full px-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
-              />
+
+              {authMode === 'reset_confirm' && (
+                <input
+                  type="text"
+                  required
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value)}
+                  placeholder="Código de 6 dígitos"
+                  className="w-full px-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-mono text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                />
+              )}
+
+              {authMode !== 'reset' && (
+                <div className="relative">
+                  <input
+                    type={authShowPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder={
+                      authMode === 'reset_confirm'
+                        ? 'Nova senha (mínimo 6 caracteres)'
+                        : 'Senha (mínimo 6 caracteres)'
+                    }
+                    className="w-full pl-4 pr-11 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAuthShowPassword((v) => !v)}
+                    aria-label={authShowPassword ? 'Ocultar senha' : 'Ver senha'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1"
+                  >
+                    {authShowPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {authMode === 'login' && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('reset');
+                      setAuthError(null);
+                      setAuthNotice(null);
+                    }}
+                    className="text-xs font-semibold text-orange-400 hover:text-orange-300"
+                  >
+                    Esqueci minha senha
+                  </button>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={authLoading}
@@ -1399,7 +1515,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <span>
                     {authMode === 'register'
                       ? 'Criar conta e continuar'
-                      : 'Entrar'}
+                      : authMode === 'login'
+                      ? 'Entrar'
+                      : authMode === 'reset'
+                      ? 'Enviar código'
+                      : 'Salvar nova senha'}
                   </span>
                 )}
               </button>

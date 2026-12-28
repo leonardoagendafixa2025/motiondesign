@@ -93,6 +93,73 @@ export default async function handler(req, res) {
       });
     }
 
+    if (action === 'reset_request') {
+      const rows = await sbFetch(
+        `user_accounts?email=eq.${encodeURIComponent(cleanEmail)}&select=id,email,telegram_chat_id`
+      );
+      const user = Array.isArray(rows) ? rows[0] : null;
+      if (!user) {
+        return res.status(404).json({ error: 'Não encontramos nenhuma conta com esse e-mail.' });
+      }
+      // Código temporário de 6 dígitos (enviado no Telegram do usuário se conectado, ou ao Admin para suporte)
+      const code = String(crypto.randomInt(100000, 999999));
+      const payload = `${code}:${Date.now() + 15 * 60 * 1000}`;
+      await sbFetch(`user_accounts?id=eq.${user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ device_hash: `reset:${payload}` }),
+      });
+
+      const token = process.env.TELEGRAM_BOT_TOKEN;
+      if (token && user.telegram_chat_id) {
+        await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: user.telegram_chat_id,
+            text: `🔑 <b>Código para redefinir sua senha:</b> <code>${code}</code>\nVálido por 15 minutos.`,
+            parse_mode: 'HTML',
+          }),
+        }).catch(() => {});
+        return res.status(200).json({ ok: true, sentTo: 'telegram' });
+      }
+
+      await sendTelegramAlert(
+        `🔑 <b>Pedido de nova senha</b>\nE-mail: <b>${cleanEmail}</b>\nCódigo: <code>${code}</code> (15 min)`
+      );
+      return res.status(200).json({ ok: true, sentTo: 'support' });
+    }
+
+    if (action === 'reset_confirm') {
+      const code = String(req.body?.code || '').trim();
+      const newPassword = String(req.body?.newPassword || '');
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' });
+      }
+      const rows = await sbFetch(
+        `user_accounts?email=eq.${encodeURIComponent(cleanEmail)}&select=id,device_hash`
+      );
+      const user = Array.isArray(rows) ? rows[0] : null;
+      if (!user || !String(user.device_hash || '').startsWith('reset:')) {
+        return res.status(400).json({ error: 'Código inválido ou expirado. Peça um novo.' });
+      }
+      const [, savedCode, expStr] = String(user.device_hash).split(':');
+      if (savedCode !== code || Date.now() > Number(expStr)) {
+        return res.status(400).json({ error: 'Código inválido ou expirado. Peça um novo.' });
+      }
+      await sbFetch(`user_accounts?id=eq.${user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          password_hash: hashPassword(newPassword),
+          device_hash: deviceHash,
+          last_login_at: new Date().toISOString(),
+        }),
+      });
+      return res.status(200).json({
+        ok: true,
+        user: { id: user.id, email: cleanEmail },
+      });
+    }
+
     return res.status(400).json({ error: 'Ação inválida.' });
   } catch (e) {
     return res.status(500).json({ error: String(e?.message || e) });

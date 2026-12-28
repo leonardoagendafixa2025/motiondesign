@@ -8,9 +8,12 @@ import {
   CreditCard,
   DollarSign,
   Download,
+  Eye,
+  EyeOff,
   Flame,
   Loader2,
   Lock,
+  LogOut,
   Megaphone,
   Plus,
   Send,
@@ -150,10 +153,19 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
 }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showForgotHint, setShowForgotHint] = useState(false);
   const [authedCreds, setAuthedCreds] = useState<{
     email: string;
     password: string;
-  } | null>(null);
+  } | null>(() => {
+    try {
+      const saved = localStorage.getItem('mf_super_creds');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -194,24 +206,44 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
     'x-admin-password': creds.password,
   });
 
-  // Atualização em tempo real automática (a cada 5 segundos enquanto aberto)
+  // Busca inicial se já estiver logado (persistência) + atualização em tempo real a cada 5 s
   useEffect(() => {
     if (!authedCreds) return;
-    const timer = setInterval(() => {
+    const load = () =>
       fetch('/api/admin-stats', {
         headers: {
           'x-admin-email': authedCreds.email,
           'x-admin-password': authedCreds.password,
         },
       })
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => {
+          if (r.status === 401) {
+            localStorage.removeItem('mf_super_creds');
+            setAuthedCreds(null);
+            setStats(null);
+            return null;
+          }
+          return r.ok ? r.json() : null;
+        })
         .then((data) => {
           if (data?.summary) setStats(data);
         })
         .catch(() => {});
-    }, 5000);
+    load();
+    const timer = setInterval(load, 5000);
     return () => clearInterval(timer);
   }, [authedCreds]);
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem('mf_super_creds');
+    } catch {
+      // ignore
+    }
+    setAuthedCreds(null);
+    setStats(null);
+    setPassword('');
+  };
 
   const fetchStats = async (em: string, pw: string) => {
     setLoading(true);
@@ -226,7 +258,13 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao carregar dados.');
       setStats(data);
-      setAuthedCreds({ email: em.trim(), password: pw });
+      const creds = { email: em.trim(), password: pw };
+      setAuthedCreds(creds);
+      try {
+        localStorage.setItem('mf_super_creds', JSON.stringify(creds));
+      } catch {
+        // ignore
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao conectar.');
     } finally {
@@ -319,14 +357,40 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
             <div className="relative">
               <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Senha de administrador"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                className="w-full pl-10 pr-11 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
                 required
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Ocultar senha' : 'Ver senha'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
+
+            <div className="flex justify-end -mt-2">
+              <button
+                type="button"
+                onClick={() => setShowForgotHint((v) => !v)}
+                className="text-xs font-semibold text-orange-400 hover:text-orange-300"
+              >
+                Esqueci minha senha
+              </button>
+            </div>
+
+            {showForgotHint && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-zinc-300 leading-relaxed">
+                Para trocar sua senha de administrador com segurança, altere{' '}
+                <strong className="text-white">ADMIN_PASSWORD</strong> na Vercel em{' '}
+                <em>Settings → Environment Variables</em> e clique em <em>Redeploy</em>.
+              </div>
+            )}
 
             <button
               type="submit"
@@ -386,7 +450,15 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Site</span>
+            <span className="hidden sm:inline">Site</span>
+          </button>
+          <button
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/[0.06] hover:bg-rose-500/20 border border-white/10 text-zinc-300 hover:text-rose-300 text-xs font-bold"
+            title="Sair"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Sair</span>
           </button>
         </div>
       </header>
