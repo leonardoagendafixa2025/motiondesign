@@ -20,11 +20,15 @@ import {
 } from 'lucide-react';
 import { FlyerComposition } from '../FlyerComposition';
 import type { EnterDirection, FlyerConfig, FlyerLayer, LayerRole } from '../types';
+import { parsePsdInBrowser } from './browserPsd';
+import { renderVideoInBrowser } from './browserRender';
 
 interface AdminPageProps {
   initialConfig: FlyerConfig;
   onBackHome: () => void;
 }
+
+const MAX_DURATION_SEC = 12;
 
 const ROLE_OPTIONS: Array<{ value: LayerRole; label: string }> = [
   { value: 'background', label: 'Fundo' },
@@ -46,17 +50,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   initialConfig,
   onBackHome,
 }) => {
-  const [config, setConfig] = useState<FlyerConfig>(initialConfig);
-  const [serverReady, setServerReady] = useState<boolean | null>(null);
+  const [config, setConfig] = useState<FlyerConfig>(() => ({
+    ...initialConfig,
+    durationInSeconds: Math.min(MAX_DURATION_SEC, initialConfig.durationInSeconds),
+  }));
+  const [serverReady, setServerReady] = useState<boolean>(false);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [renderJob, setRenderJob] = useState<{
-    id: string;
-    status: 'rendering' | 'done' | 'error';
-    progress: number;
-    downloadUrl: string | null;
-    error: string | null;
+  const [renderProgress, setRenderProgress] = useState<number | null>(null);
+  const [downloadItem, setDownloadItem] = useState<{
+    url: string;
+    filename: string;
   } | null>(null);
 
   const psdInputRef = useRef<HTMLInputElement>(null);
@@ -70,138 +75,115 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       .catch(() => setServerReady(false));
   }, []);
 
-  useEffect(() => {
-    if (!renderJob || renderJob.status !== 'rendering') return;
-    const t = setInterval(() => {
-      fetch(`/api/render/${renderJob.id}`)
-        .then((r) => r.json())
-        .then((data) => setRenderJob(data))
-        .catch(() => {});
-    }, 1500);
-    return () => clearInterval(t);
-  }, [renderJob]);
-
   const handleLoadExample = useCallback(() => {
     setErrorMsg(null);
-    setConfig(initialConfig);
+    setDownloadItem(null);
+    setConfig({
+      ...initialConfig,
+      durationInSeconds: Math.min(MAX_DURATION_SEC, initialConfig.durationInSeconds),
+    });
   }, [initialConfig]);
 
+  // Lê PSD 100% no navegador (zero servidor / zero Supabase)!
+  // Se estiver rodando localmente E o arquivo for gigante (>150 MB), usa o Python local.
   const handleUploadPsd = async (file: File) => {
     setErrorMsg(null);
-    setBusyMessage(`Abrindo "${file.name}" e separando as partes...`);
+    setDownloadItem(null);
+    const isHuge = file.size > 150 * 1024 * 1024;
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const res = await fetch('/api/upload-psd', { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Não foi possível abrir esse arquivo.');
-      setConfig((prev) => ({
-        ...prev,
-        name: file.name.replace(/\.psd$/i, ''),
-        originalSrc: data.originalSrc,
-        flyerAspectRatio: data.flyerAspectRatio,
-        mode: data.layers.length > 0 ? 'layers' : 'blocks',
-        layers: data.layers,
-      }));
+      if (isHuge && serverReady) {
+        setBusyMessage(`Abrindo arquivo grande "${file.name}"...`);
+        const form = new FormData();
+        form.append('file', file);
+        const res = await fetch('/api/upload-psd', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Não foi possível abrir esse arquivo.');
+        setConfig((prev) => ({
+          ...prev,
+          name: file.name.replace(/\.psd$/i, ''),
+          originalSrc: data.originalSrc,
+          flyerAspectRatio: data.flyerAspectRatio,
+          mode: data.layers.length > 0 ? 'layers' : 'blocks',
+          layers: data.layers,
+        }));
+      } else {
+        const parsed = await parsePsdInBrowser(file, (msg) => setBusyMessage(msg));
+        setConfig((prev) => ({
+          ...prev,
+          name: parsed.name,
+          originalSrc: parsed.originalSrc,
+          flyerAspectRatio: parsed.flyerAspectRatio,
+          mode: parsed.layers.length > 0 ? 'layers' : 'blocks',
+          layers: parsed.layers,
+        }));
+      }
     } catch (e) {
       setErrorMsg(
         e instanceof Error
           ? e.message
-          : 'Não foi possível abrir o arquivo agora.'
+          : 'Não foi possível abrir esse arquivo. Tente exportar as partes em PNG.'
       );
     } finally {
       setBusyMessage(null);
     }
   };
 
+  // PNGs sempre rodam instantâneo direto no navegador (zero servidor / zero limite)!
   const handleUploadPngs = async (files: FileList) => {
     if (!files.length) return;
     setErrorMsg(null);
-    setBusyMessage('Carregando suas imagens...');
-    try {
-      if (serverReady) {
-        const form = new FormData();
-        Array.from(files).forEach((f) => form.append('files', f));
-        const res = await fetch('/api/upload-pngs', { method: 'POST', body: form });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Erro ao enviar imagens.');
-        setConfig((prev) => ({
-          ...prev,
-          name: files[0].name.replace(/\.png$/i, ''),
-          originalSrc: data.originalSrc,
-          flyerAspectRatio: undefined,
-          mode: data.layers.length > 0 ? 'layers' : 'blocks',
-          layers: data.layers,
-        }));
-      } else {
-        const arr = Array.from(files);
-        const urls = arr.map((f) => ({ f, url: URL.createObjectURL(f) }));
-        const orig =
-          urls.find((u) => u.f.name.toLowerCase().includes('original')) || urls[0];
-        const layers: FlyerLayer[] = urls
-          .filter(
-            (u) =>
-              !(
-                urls.length > 1 &&
-                u.url === orig.url &&
-                u.f.name.toLowerCase().includes('original')
-              )
+    setDownloadItem(null);
+    const arr = Array.from(files);
+    const urls = arr.map((f) => ({ f, url: URL.createObjectURL(f) }));
+    const orig =
+      urls.find((u) => u.f.name.toLowerCase().includes('original')) || urls[0];
+
+    const layers: FlyerLayer[] = urls
+      .filter(
+        (u) =>
+          !(
+            urls.length > 1 &&
+            u.url === orig.url &&
+            u.f.name.toLowerCase().includes('original')
           )
-          .map((u, idx) => ({
-            id: `local_${idx}_${Date.now()}`,
-            src: u.url,
-            role: 'info',
-            label: u.f.name.replace(/\.png$/i, ''),
-            enterFrom: 'auto',
-            order: idx,
-            zIndex: idx + 1,
-            visible: true,
-          }));
-        setConfig((prev) => ({
-          ...prev,
-          name: orig.f.name.replace(/\.png$/i, ''),
-          originalSrc: orig.url,
-          mode: layers.length > 0 ? 'layers' : 'blocks',
-          layers: urls.length === 1 ? [] : layers,
-        }));
-      }
-    } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Erro ao enviar imagens.');
-    } finally {
-      setBusyMessage(null);
-    }
+      )
+      .map((u, idx) => {
+        const n = u.f.name.toLowerCase();
+        let role: LayerRole = 'info';
+        if (n.includes('fundo') || n.includes('bg') || n.includes('background')) role = 'background';
+        else if (n.includes('enfeite') || n.includes('luz') || n.includes('smoke') || n.includes('arena') || n.includes('ring')) role = 'ornament';
+        else if (n.includes('hero') || n.includes('principal') || n.includes('foto') || n.includes('lutador') || n.includes('pessoa')) role = 'hero';
+        else if (n.includes('titulo') || n.includes('título') || n.includes('title')) role = 'title';
+        return {
+          id: `local_${idx}_${Date.now()}`,
+          src: u.url,
+          role,
+          label: u.f.name.replace(/\.(png|jpe?g|webp)$/i, ''),
+          enterFrom: 'auto',
+          order: idx,
+          zIndex: idx + 1,
+          visible: true,
+        };
+      });
+
+    setConfig((prev) => ({
+      ...prev,
+      name: orig.f.name.replace(/\.(png|jpe?g|webp)$/i, ''),
+      originalSrc: orig.url,
+      flyerAspectRatio: undefined,
+      mode: layers.length > 0 ? 'layers' : 'blocks',
+      layers: urls.length === 1 ? [] : layers,
+    }));
   };
 
-  const handleUploadAudio = async (file: File) => {
+  // Música carregada direto no navegador
+  const handleUploadAudio = (file: File) => {
     setErrorMsg(null);
-    setBusyMessage('Ajustando o ritmo da música...');
-    try {
-      if (serverReady) {
-        const form = new FormData();
-        form.append('file', file);
-        const res = await fetch('/api/upload-audio', { method: 'POST', body: form });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Erro ao enviar a música.');
-        setConfig((prev) => ({
-          ...prev,
-          audio: {
-            ...prev.audio,
-            src: data.src,
-            beatTimesSec: data.beatTimesSec || [],
-          },
-        }));
-      } else {
-        const url = URL.createObjectURL(file);
-        setConfig((prev) => ({
-          ...prev,
-          audio: { ...prev.audio, src: url, beatTimesSec: [] },
-        }));
-      }
-    } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Erro ao enviar a música.');
-    } finally {
-      setBusyMessage(null);
-    }
+    const url = URL.createObjectURL(file);
+    setConfig((prev) => ({
+      ...prev,
+      audio: { ...prev.audio, src: url, beatTimesSec: [] },
+    }));
   };
 
   const updateLayer = (id: string, patch: Partial<FlyerLayer>) => {
@@ -232,46 +214,49 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }));
   };
 
+  // Gera e baixa o vídeo 100% no navegador (funciona na Vercel, grátis, limite 12 s!)
   const handleExport = async () => {
-    if (!serverReady) {
-      setErrorMsg('O download de vídeo funciona quando o painel está rodando no seu computador.');
-      return;
-    }
     setErrorMsg(null);
+    setDownloadItem(null);
+    setRenderProgress(1);
     try {
-      const res = await fetch('/api/render', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config }),
+      const safeConfig: FlyerConfig = {
+        ...config,
+        durationInSeconds: Math.min(MAX_DURATION_SEC, config.durationInSeconds),
+      };
+      const result = await renderVideoInBrowser(safeConfig, (pct) => {
+        setRenderProgress(pct);
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Não foi possível criar o vídeo.');
-      setRenderJob({
-        id: data.jobId,
-        status: 'rendering',
-        progress: 2,
-        downloadUrl: null,
-        error: null,
-      });
+      const url = URL.createObjectURL(result.blob);
+      setDownloadItem({ url, filename: result.filename });
+
+      // Dispara download automático
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = result.filename;
+      a.click();
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Erro ao criar o vídeo.');
+      setErrorMsg(
+        e instanceof Error
+          ? e.message
+          : 'Não foi possível gerar o vídeo neste navegador.'
+      );
+    } finally {
+      setRenderProgress(null);
     }
   };
 
-  const durationFrames = Math.max(
-    30,
-    Math.round(config.durationInSeconds * config.fps)
-  );
+  const durationSec = Math.min(MAX_DURATION_SEC, config.durationInSeconds);
+  const durationFrames = Math.max(30, Math.round(durationSec * config.fps));
 
   return (
     <div className="min-h-screen bg-[#060608] text-white flex flex-col">
-      {/* Glow discreto no fundo */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
         <div className="orb-a absolute -top-40 right-0 w-[460px] h-[460px] rounded-full bg-orange-600/12 blur-[130px]" />
         <div className="orb-b absolute bottom-0 -left-32 w-[460px] h-[460px] rounded-full bg-rose-600/10 blur-[130px]" />
       </div>
 
-      {/* Header escuro */}
+      {/* Header */}
       <header className="relative z-40 h-16 bg-[#060608]/80 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
@@ -297,13 +282,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
         <button
           onClick={handleExport}
-          disabled={renderJob?.status === 'rendering'}
+          disabled={renderProgress !== null}
           className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_30px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all active:scale-[0.97]"
         >
-          {renderJob?.status === 'rendering' ? (
+          {renderProgress !== null ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Criando {renderJob.progress}%</span>
+              <span>Gerando {renderProgress}%</span>
             </>
           ) : (
             <>
@@ -315,7 +300,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       </header>
 
       {/* Avisos */}
-      {(busyMessage || errorMsg || renderJob?.status === 'done') && (
+      {(busyMessage || errorMsg || downloadItem) && (
         <div className="relative z-20 max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-4 space-y-2">
           {busyMessage && (
             <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white/[0.06] border border-orange-500/30 text-orange-200 text-sm font-medium">
@@ -337,18 +322,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </button>
             </div>
           )}
-          {renderJob?.status === 'done' && renderJob.downloadUrl && (
+          {downloadItem && (
             <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm font-semibold">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                <span>Seu vídeo está pronto!</span>
+                <span>Seu vídeo ficou pronto!</span>
               </div>
               <a
-                href={renderJob.downloadUrl}
+                href={downloadItem.url}
+                download={downloadItem.filename}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold"
               >
                 <Download className="w-3.5 h-3.5" />
-                Baixar agora
+                Baixar de novo
               </a>
             </div>
           )}
@@ -357,7 +343,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
       {/* Estúdio em 3 colunas */}
       <main className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Esquerda: Arquivos & Partes */}
+        {/* Esquerda: Uploads & Partes */}
         <section className="lg:col-span-4 space-y-4">
           <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-3">
             <div className="flex items-center justify-between">
@@ -433,10 +419,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               <Music className="w-4 h-4 text-orange-400 shrink-0" />
               <span className="text-xs font-semibold text-zinc-200 truncate">
                 {config.audio.src
-                  ? config.audio.src.split('/').pop()
+                  ? config.audio.src.startsWith('blob:')
+                    ? 'Música adicionada'
+                    : config.audio.src.split('/').pop()
                   : 'Adicionar música (opcional)'}
               </span>
             </button>
+
+            <p className="text-[11px] text-zinc-500 px-1">
+              Tudo fica no seu navegador — seus arquivos não são enviados para nenhum lugar.
+            </p>
           </div>
 
           <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl">
@@ -579,9 +571,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           <div className="w-full max-w-[395px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)]">
             <div className="rounded-[26px] overflow-hidden bg-black aspect-[9/16]">
               <Player
-                key={`${config.originalSrc}-${config.durationInSeconds}-${config.mode}`}
+                key={`${config.originalSrc}-${durationSec}-${config.mode}`}
                 component={FlyerComposition}
-                inputProps={{ config }}
+                inputProps={{ config: { ...config, durationInSeconds: durationSec } }}
                 durationInFrames={durationFrames}
                 fps={config.fps}
                 compositionWidth={config.width}
@@ -646,19 +638,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
             <div className="space-y-2">
               <div className="flex justify-between text-xs font-semibold">
-                <span className="text-zinc-400">Duração</span>
-                <span className="text-white">{config.durationInSeconds} s</span>
+                <span className="text-zinc-400">Duração (máx. 12 s)</span>
+                <span className="text-white">{durationSec} s</span>
               </div>
               <input
                 type="range"
-                min={6}
-                max={30}
+                min={4}
+                max={MAX_DURATION_SEC}
                 step={1}
-                value={config.durationInSeconds}
+                value={durationSec}
                 onChange={(e) =>
                   setConfig({
                     ...config,
-                    durationInSeconds: Number(e.target.value),
+                    durationInSeconds: Math.min(
+                      MAX_DURATION_SEC,
+                      Number(e.target.value)
+                    ),
                   })
                 }
                 className="studio-range w-full"
