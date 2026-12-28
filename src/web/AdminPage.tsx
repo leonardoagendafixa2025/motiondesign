@@ -742,27 +742,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
             <div className="space-y-2">
               <div className="flex justify-between text-xs font-semibold">
-                <span className="text-zinc-400">Fundo desfocado</span>
-                <span className="text-white">{config.backdropBlurPx}</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={80}
-                step={2}
-                value={config.backdropBlurPx}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    backdropBlurPx: Number(e.target.value),
-                  })
-                }
-                className="studio-range w-full"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-semibold">
                 <span className="text-zinc-400">Volume da música</span>
                 <span className="text-white">
                   {Math.round((config.audio.volume ?? 0.85) * 100)}%

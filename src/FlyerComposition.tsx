@@ -12,7 +12,6 @@ import { CameraMotionBlur } from '@remotion/motion-blur';
 import { resolveAssetSrc } from './assetSrc';
 import type { FlyerConfig } from './types';
 import { computeTimeline, getLayersByRole } from './timeline';
-import { BlurredBackdrop } from './components/BlurredBackdrop';
 import { LayerRenderer } from './components/LayerRenderer';
 import { BlocksReveal } from './components/BlocksReveal';
 
@@ -157,16 +156,12 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
         })`,
       }}
     >
-      {/* Container do flyer sem cortar nem distorcer */}
+      {/* Container do flyer preenchendo 100% da tela */}
       <div
         style={{
           position: 'relative',
           width: '100%',
-          maxHeight: '100%',
-          aspectRatio: config.flyerAspectRatio
-            ? `${config.flyerAspectRatio}`
-            : undefined,
-          height: config.flyerAspectRatio ? undefined : '100%',
+          height: '100%',
           overflow: 'hidden',
         }}
       >
@@ -287,14 +282,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
   const isHolding = frame >= timeline.holdOriginal.startFrame;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: '#000' }}>
-      <BlurredBackdrop
-        src={config.originalSrc}
-        blurPx={config.backdropBlurPx}
-        darken={config.backdropDarken}
-        totalFrames={timeline.totalFrames}
-      />
-
+    <AbsoluteFill style={{ backgroundColor: '#000', overflow: 'hidden' }}>
       {config.motionBlur.enabled && !isHolding ? (
         <CameraMotionBlur
           samples={config.motionBlur.samples}
@@ -320,7 +308,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
           style={{
             width: '100%',
             height: '100%',
-            objectFit: 'contain',
+            objectFit: 'cover',
           }}
         />
       </AbsoluteFill>

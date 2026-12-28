@@ -18,7 +18,7 @@ export const BlocksReveal: React.FC<BlocksRevealProps> = ({ src, timeline }) => 
   const imgStyle: React.CSSProperties = {
     width: '100%',
     height: '100%',
-    objectFit: 'contain',
+    objectFit: 'cover',
     userSelect: 'none',
     pointerEvents: 'none',
   };

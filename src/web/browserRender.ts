@@ -33,14 +33,15 @@ const drawContain = (
   boxW: number,
   boxH: number
 ) => {
+  // Preenche 100% da tela (cover) sem faixas nem blur
   const ir = img.width / Math.max(1, img.height);
   const br = boxW / Math.max(1, boxH);
   let dw = boxW;
   let dh = boxH;
   if (ir > br) {
-    dh = boxW / ir;
-  } else {
     dw = boxH * ir;
+  } else {
+    dh = boxW / ir;
   }
   const dx = boxX + (boxW - dw) / 2;
   const dy = boxY + (boxH - dh) / 2;
@@ -108,16 +109,11 @@ export const renderVideoInBrowser = async (
     layerImgs.set(l.id, im);
   }
 
-  // Área do flyer respeitando proporção (sem cortar nem distorcer)
-  const ratio = config.flyerAspectRatio || origImg.width / Math.max(1, origImg.height);
-  let boxW = W;
-  let boxH = W / ratio;
-  if (boxH > H) {
-    boxH = H;
-    boxW = H * ratio;
-  }
-  const boxX = (W - boxW) / 2;
-  const boxY = (H - boxH) / 2;
+  // Preenche 100% da tela (sem barras nem blur)
+  const boxX = 0;
+  const boxY = 0;
+  const boxW = W;
+  const boxH = H;
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -203,18 +199,7 @@ export const renderVideoInBrowser = async (
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
 
-    // Fundo desfocado usando o próprio flyer
-    ctx.save();
-    if (config.backdropBlurPx > 0) {
-      ctx.filter = `blur(${Math.min(48, config.backdropBlurPx)}px)`;
-    }
-    const bgScale = 1.22 - 0.1 * (frame / Math.max(1, totalFrames));
-    drawCover(ctx, origImg, W, H, bgScale);
-    ctx.restore();
-    ctx.fillStyle = `rgba(0,0,0,${config.backdropDarken})`;
-    ctx.fillRect(0, 0, W, H);
-
-    // Área recortada do flyer
+    // Área recortada preenchendo 100% da tela
     ctx.save();
     ctx.beginPath();
     ctx.rect(boxX, boxY, boxW, boxH);

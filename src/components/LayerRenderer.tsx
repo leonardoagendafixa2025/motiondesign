@@ -76,7 +76,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   const imgStyle: React.CSSProperties = {
     width: '100%',
     height: '100%',
-    objectFit: 'contain',
+    objectFit: 'cover',
     userSelect: 'none',
     pointerEvents: 'none',
   };
