@@ -19,29 +19,29 @@ interface LayerRendererProps {
   totalInRole: number;
   infoStaggerSec: number;
   beatTimesSec?: number[];
-  /** Total de frames do vídeo inteiro (usado no zoom lento do fundo) */
   totalFrames: number;
+  assembleStartFrame: number;
 }
 
 const getEnterVector = (
   enterFrom: FlyerLayer['enterFrom'],
   index: number
-): { x: number; y: number } => {
-  const dirs: Array<{ x: number; y: number }> = [
-    { x: -160, y: 0 },
-    { x: 160, y: 0 },
-    { x: 0, y: -160 },
-    { x: 0, y: 160 },
+): { x: number; y: number; rot: number } => {
+  const dirs: Array<{ x: number; y: number; rot: number }> = [
+    { x: -180, y: -30, rot: -2.2 },
+    { x: 180, y: -30, rot: 2.2 },
+    { x: 0, y: -190, rot: 0 },
+    { x: 0, y: 170, rot: 0 },
   ];
   switch (enterFrom) {
     case 'left':
-      return { x: -180, y: 0 };
+      return { x: -190, y: 0, rot: -2 };
     case 'right':
-      return { x: 180, y: 0 };
+      return { x: 190, y: 0, rot: 2 };
     case 'top':
-      return { x: 0, y: -180 };
+      return { x: 0, y: -190, rot: 0 };
     case 'bottom':
-      return { x: 0, y: 180 };
+      return { x: 0, y: 180, rot: 0 };
     case 'auto':
     default:
       return dirs[index % dirs.length];
@@ -55,11 +55,11 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   infoStaggerSec,
   beatTimesSec,
   totalFrames,
+  assembleStartFrame,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // Posição relativa ao container do flyer (padrão: ocupa 100% do flyer)
   const boxStyle: React.CSSProperties = {
     position: 'absolute',
     left: `${layer.x ?? 0}%`,
@@ -70,7 +70,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    willChange: 'transform, opacity',
+    willChange: 'transform, opacity, filter',
   };
 
   const imgStyle: React.CSSProperties = {
@@ -81,31 +81,56 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     pointerEvents: 'none',
   };
 
-  // 1. FUNDO: zoom lento de 115% para 100% (não linear)
+  // Fator de assentamento: vai suavemente a 0 quando entra na fase de montagem final
+  const settle = interpolate(
+    frame,
+    [Math.max(0, assembleStartFrame - 12), assembleStartFrame + 18],
+    [1, 0],
+    {
+      easing: Easing.out(Easing.cubic),
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }
+  );
+
+  // 1. FUNDO: zoom lento cinematográfico 115% -> 100% + micro drift
   if (layer.role === 'background') {
     const scale = interpolate(frame, [0, totalFrames], [1.15, 1.0], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-    const opacity = interpolate(frame, [0, Math.max(8, fps * 0.4)], [0, layer.opacity ?? 1], {
+    const driftX = Math.sin(frame / (fps * 2.2)) * 8 * settle;
+    const opacity = interpolate(frame, [0, Math.max(8, fps * 0.35)], [0, layer.opacity ?? 1], {
+      easing: Easing.out(Easing.cubic),
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    const blur = interpolate(frame, [0, Math.round(fps * 0.6)], [10, 0], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
 
     return (
-      <div style={{ ...boxStyle, opacity, transform: `scale(${scale})` }}>
+      <div
+        style={{
+          ...boxStyle,
+          opacity,
+          filter: blur > 0.2 ? `blur(${blur}px)` : undefined,
+          transform: `translate3d(${driftX}px, 0, 0) scale(${scale})`,
+        }}
+      >
         <Img src={resolveAssetSrc(layer.src)} style={imgStyle} />
       </div>
     );
   }
 
-  // Determina frame de início respeitando ordem e batida (se configurado)
+  // Calcula início individual de cada camada
   const baseStaggerFrames =
     layer.role === 'info'
       ? Math.round(indexInRole * infoStaggerSec * fps)
-      : Math.round(indexInRole * 0.12 * fps);
+      : Math.round(indexInRole * 0.14 * fps);
 
   let startFrame = phase.startFrame + baseStaggerFrames;
   if (
@@ -121,28 +146,39 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   const localFrame = frame - startFrame;
   const maxOpacity = layer.opacity ?? 1;
 
-  // 2. ENFEITES: entram pelas bordas com curva suave
+  // 2. ENFEITES (ex.: holofotes, ringue, fumaça): entram pelas bordas com mola + micro-rotação + respiração
   if (layer.role === 'ornament') {
     const vec = getEnterVector(layer.enterFrom, indexInRole);
     const progress = spring({
       frame: Math.max(0, localFrame),
       fps,
-      config: { damping: 16, stiffness: 110, mass: 0.9 },
+      config: { damping: 14, stiffness: 115, mass: 0.9 },
     });
-    const opacity = interpolate(localFrame, [0, 12], [0, maxOpacity], {
+    const opacity = interpolate(localFrame, [0, 10], [0, maxOpacity], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
     const tx = interpolate(progress, [0, 1], [vec.x, 0]);
     const ty = interpolate(progress, [0, 1], [vec.y, 0]);
+    const rot = interpolate(progress, [0, 1], [vec.rot, 0]);
+    // Pulso de luz sutil para enfeites superiores (ex.: holofotes)
+    const breathe =
+      layer.enterFrom === 'top'
+        ? 1 + Math.sin((frame + indexInRole * 12) / (fps * 0.9)) * 0.015 * settle
+        : 1;
+    const brightness =
+      layer.enterFrom === 'top'
+        ? 1 + Math.max(0, Math.sin((frame + indexInRole * 8) / (fps * 0.75))) * 0.12 * settle
+        : 1;
 
     return (
       <div
         style={{
           ...boxStyle,
           opacity,
-          transform: `translate3d(${tx}px, ${ty}px, 0)`,
+          filter: brightness > 1.005 ? `brightness(${brightness})` : undefined,
+          transform: `translate3d(${tx}px, ${ty}px, 0) rotate(${rot}deg) scale(${breathe})`,
         }}
       >
         <Img src={resolveAssetSrc(layer.src)} style={imgStyle} />
@@ -150,17 +186,23 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // 3. IMAGEM PRINCIPAL (HERO): sobe e cresce de 90% para 100%
+  // 3. IMAGEM PRINCIPAL (HERO): sobe com força, cresce 90% -> 100%, foco blur -> nítido + flutuação cinematográfica
   if (layer.role === 'hero') {
-    const enterDur = Math.max(18, Math.round(phase.durationFrames * 0.75));
+    const enterDur = Math.max(18, Math.round(phase.durationFrames * 0.72));
     const t = interpolate(localFrame, [0, enterDur], [0, 1], {
+      easing: Easing.out(Easing.exp),
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    const scale = interpolate(t, [0, 1], [0.88, 1.0]);
+    const ty = interpolate(t, [0, 1], [85, 0]);
+    const floatY = localFrame > enterDur ? Math.sin((frame - startFrame) / (fps * 1.1)) * 5 * settle : 0;
+    const blur = interpolate(localFrame, [0, Math.min(14, enterDur)], [12, 0], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-    const scale = interpolate(t, [0, 1], [0.9, 1.0]);
-    const ty = interpolate(t, [0, 1], [65, 0]);
-    const opacity = interpolate(localFrame, [0, Math.min(18, enterDur)], [0, maxOpacity], {
+    const opacity = interpolate(localFrame, [0, Math.min(12, enterDur)], [0, maxOpacity], {
       easing: Easing.out(Easing.quad),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
@@ -171,7 +213,8 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
         style={{
           ...boxStyle,
           opacity,
-          transform: `translate3d(0, ${ty}px, 0) scale(${scale})`,
+          filter: blur > 0.2 ? `blur(${blur}px)` : undefined,
+          transform: `translate3d(0, ${ty + floatY}px, 0) scale(${scale})`,
         }}
       >
         <Img src={resolveAssetSrc(layer.src)} style={imgStyle} />
@@ -179,17 +222,36 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // 4. TÍTULO: 0% -> 110% -> 100% com mola
+  // 4. TÍTULO: entrada explosiva 0% -> 112% -> 100% com mola + foco rápido + brilho
   if (layer.role === 'title') {
     const spr = spring({
       frame: Math.max(0, localFrame),
       fps,
-      // Calibrado para gerar overshoot suave (~1.10) e assentar em 1.00
-      config: { damping: 10, stiffness: 135, mass: 0.85 },
+      config: { damping: 9, stiffness: 155, mass: 0.8 },
     });
-    const scale = localFrame < 0 ? 0 : Math.min(1.12, spr);
-    const opacity = interpolate(localFrame, [0, 6], [0, maxOpacity], {
+    const scale = localFrame < 0 ? 0 : Math.min(1.13, spr);
+    const rot = interpolate(
+      localFrame,
+      [0, 10, 22],
+      [-2.5, 0.8, 0],
+      {
+        easing: Easing.out(Easing.cubic),
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      }
+    );
+    const blur = interpolate(localFrame, [0, 8], [14, 0], {
       easing: Easing.out(Easing.cubic),
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    const opacity = interpolate(localFrame, [0, 5], [0, maxOpacity], {
+      easing: Easing.out(Easing.cubic),
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    // Flash sutil no pico do impacto do título
+    const glowBoost = interpolate(localFrame, [4, 9, 22], [1, 1.32, 1], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
@@ -199,7 +261,11 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
         style={{
           ...boxStyle,
           opacity,
-          transform: `scale(${scale})`,
+          filter:
+            blur > 0.2 || glowBoost > 1.01
+              ? `blur(${blur}px) brightness(${glowBoost})`
+              : undefined,
+          transform: `scale(${scale}) rotate(${rot}deg)`,
         }}
       >
         <Img src={resolveAssetSrc(layer.src)} style={imgStyle} />
@@ -207,16 +273,30 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // 5. INFORMAÇÕES: sobem 40 px e aparecem, com 0,1 s entre itens
-  const infoDur = Math.max(14, Math.round(fps * 0.55));
-  const t = interpolate(localFrame, [0, infoDur], [0, 1], {
+  // 5. INFORMAÇÕES: entrada precisa individual (sobe 40px + micro-escala + foco nítido + direção alternada sutil)
+  const spr = spring({
+    frame: Math.max(0, localFrame),
+    fps,
+    config: { damping: 16, stiffness: 145, mass: 0.75 },
+  });
+  const sideBias =
+    layer.enterFrom === 'left'
+      ? -28
+      : layer.enterFrom === 'right'
+      ? 28
+      : indexInRole % 2 === 0
+      ? -14
+      : 14;
+  const tx = interpolate(spr, [0, 1], [sideBias, 0]);
+  const ty = interpolate(spr, [0, 1], [40, 0]);
+  const scale = interpolate(spr, [0, 1], [0.92, 1.0]);
+  const blur = interpolate(localFrame, [0, 10], [8, 0], {
     easing: Easing.out(Easing.cubic),
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const ty = interpolate(t, [0, 1], [40, 0]);
-  const opacity = interpolate(localFrame, [0, Math.round(infoDur * 0.8)], [0, maxOpacity], {
-    easing: Easing.out(Easing.quad),
+  const opacity = interpolate(localFrame, [0, 9], [0, maxOpacity], {
+    easing: Easing.out(Easing.cubic),
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -226,7 +306,8 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
       style={{
         ...boxStyle,
         opacity,
-        transform: `translate3d(0, ${ty}px, 0)`,
+        filter: blur > 0.2 ? `blur(${blur}px)` : undefined,
+        transform: `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`,
       }}
     >
       <Img src={resolveAssetSrc(layer.src)} style={imgStyle} />

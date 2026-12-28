@@ -8,8 +8,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
-import { resolveAssetSrc } from './assetSrc';
 import { CameraMotionBlur } from '@remotion/motion-blur';
+import { resolveAssetSrc } from './assetSrc';
 import type { FlyerConfig } from './types';
 import { computeTimeline, getLayersByRole } from './timeline';
 import { BlurredBackdrop } from './components/BlurredBackdrop';
@@ -58,6 +58,24 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
     [visibleLayers]
   );
 
+  // Micro-impacto de câmera exatamente quando o título bate na tela!
+  const titleImpactFrame = timeline.title.startFrame + 6;
+  const dtTitle = frame - titleImpactFrame;
+  const cameraShakeAmp =
+    !timeline.useBlocksMode && timeline.hasRole.title && dtTitle >= 0 && dtTitle <= 14
+      ? Math.exp(-dtTitle * 0.28) * 6
+      : 0;
+  const shakeX = cameraShakeAmp ? Math.sin(dtTitle * 2.9) * cameraShakeAmp : 0;
+  const shakeY = cameraShakeAmp ? Math.cos(dtTitle * 3.4) * cameraShakeAmp * 0.7 : 0;
+  const punchScale =
+    !timeline.useBlocksMode && timeline.hasRole.title && dtTitle >= -2 && dtTitle <= 18
+      ? interpolate(dtTitle, [-2, 4, 18], [1.0, 1.028, 1.0], {
+          easing: Easing.out(Easing.cubic),
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : 1.0;
+
   // Crossfade suave entre a animação montada e o original.png parado (sem corte seco)
   const originalOpacity = interpolate(
     frame,
@@ -74,13 +92,47 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
   const assemblyScale = interpolate(
     frame,
     [timeline.assemble.startFrame, timeline.holdOriginal.startFrame],
-    [1.015, 1.0],
+    [1.018, 1.0],
     {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     }
   );
+
+  // Feixe de luz diagonal sutil unindo todas as camadas na montagem final
+  const sweepProgress = interpolate(
+    frame,
+    [timeline.assemble.startFrame, timeline.assemble.endFrame],
+    [-40, 140],
+    {
+      easing: Easing.inOut(Easing.cubic),
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }
+  );
+  const sweepOpacity = interpolate(
+    frame,
+    [
+      timeline.assemble.startFrame,
+      timeline.assemble.startFrame + Math.round(timeline.assemble.durationFrames * 0.45),
+      timeline.assemble.endFrame,
+    ],
+    [0, 0.32, 0],
+    {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }
+  );
+
+  // Micro-bloom quente no instante em que o título entra
+  const titleFlashOpacity =
+    !timeline.useBlocksMode && timeline.hasRole.title
+      ? interpolate(dtTitle, [0, 3, 14], [0, 0.16, 0], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : 0;
 
   // Volume do áudio com fade-out suave no final
   const fadeOutFrames = Math.round((config.audio.fadeOutSec ?? 1.2) * fps);
@@ -100,7 +152,9 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
       style={{
         alignItems: 'center',
         justifyContent: 'center',
-        transform: `scale(${assemblyScale})`,
+        transform: `translate3d(${shakeX}px, ${shakeY}px, 0) scale(${
+          assemblyScale * punchScale
+        })`,
       }}
     >
       {/* Container do flyer sem cortar nem distorcer */}
@@ -130,6 +184,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 infoStaggerSec={config.infoStaggerSec}
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
+                assembleStartFrame={timeline.assemble.startFrame}
               />
             ))}
 
@@ -143,6 +198,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 infoStaggerSec={config.infoStaggerSec}
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
+                assembleStartFrame={timeline.assemble.startFrame}
               />
             ))}
 
@@ -156,6 +212,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 infoStaggerSec={config.infoStaggerSec}
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
+                assembleStartFrame={timeline.assemble.startFrame}
               />
             ))}
 
@@ -169,6 +226,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 infoStaggerSec={config.infoStaggerSec}
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
+                assembleStartFrame={timeline.assemble.startFrame}
               />
             ))}
 
@@ -182,20 +240,54 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 infoStaggerSec={config.infoStaggerSec}
                 beatTimesSec={config.audio.beatTimesSec}
                 totalFrames={timeline.totalFrames}
+                assembleStartFrame={timeline.assemble.startFrame}
               />
             ))}
           </>
         )}
+
+        {/* Flash quente sutil no impacto do título */}
+        {titleFlashOpacity > 0.005 ? (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              background:
+                'radial-gradient(circle at 50% 35%, rgba(255,220,170,0.85), rgba(255,140,60,0.25) 45%, transparent 72%)',
+              opacity: titleFlashOpacity,
+              mixBlendMode: 'screen',
+              zIndex: 50,
+            }}
+          />
+        ) : null}
+
+        {/* Feixe de luz diagonal unindo as camadas na montagem */}
+        {sweepOpacity > 0.005 ? (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              opacity: sweepOpacity,
+              background: `linear-gradient(115deg, transparent ${
+                sweepProgress - 18
+              }%, rgba(255,255,255,0.75) ${sweepProgress}%, transparent ${
+                sweepProgress + 18
+              }%)`,
+              mixBlendMode: 'screen',
+              zIndex: 60,
+            }}
+          />
+        ) : null}
       </div>
     </AbsoluteFill>
   );
 
-  // Ativa motion blur leve apenas durante as fases de movimento (mantém o hold final 100% nítido)
   const isHolding = frame >= timeline.holdOriginal.startFrame;
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
-      {/* Fundo desfocado usando o próprio flyer */}
       <BlurredBackdrop
         src={config.originalSrc}
         blurPx={config.backdropBlurPx}
@@ -203,7 +295,6 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
         totalFrames={timeline.totalFrames}
       />
 
-      {/* Camadas animadas com motion blur leve durante o movimento */}
       {config.motionBlur.enabled && !isHolding ? (
         <CameraMotionBlur
           samples={config.motionBlur.samples}
@@ -234,7 +325,6 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
         />
       </AbsoluteFill>
 
-      {/* Trilha sonora opcional */}
       {config.audio.src ? (
         <Audio
           src={resolveAssetSrc(config.audio.src)}
