@@ -55,6 +55,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   layer,
   phase,
   indexInRole,
+  totalInRole,
   infoStaggerSec,
   beatTimesSec,
   totalFrames,
@@ -131,13 +132,17 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // Calcula início individual respeitando ordem e preset
-  const baseStaggerFrames =
+  // Limita automaticamente o intervalo entre camadas para NENHUMA parte ficar de fora do vídeo!
+  const safeTotal = Math.max(1, totalInRole);
+  const maxStepFrames = Math.max(1, Math.floor((phase.durationFrames * 0.65) / safeTotal));
+  const rawStepFrames =
     layer.role === 'info'
-      ? Math.round(indexInRole * infoStaggerSec * fps)
+      ? Math.round(infoStaggerSec * fps)
       : layer.role === 'hero'
-      ? Math.round(indexInRole * preset.heroStaggerSec * fps)
-      : Math.round(indexInRole * 0.14 * fps);
+      ? Math.round(preset.heroStaggerSec * fps)
+      : Math.round(0.14 * fps);
+  const stepFrames = Math.min(rawStepFrames, maxStepFrames);
+  const baseStaggerFrames = indexInRole * stepFrames;
 
   let startFrame = phase.startFrame + baseStaggerFrames;
   if (

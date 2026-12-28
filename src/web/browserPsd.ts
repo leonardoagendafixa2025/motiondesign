@@ -6,7 +6,11 @@ export interface BrowserPsdResult {
   originalSrc: string;
   flyerAspectRatio: number;
   layers: FlyerLayer[];
+  /** Aviso amigável quando o PSD contém vários posts/artes empilhadas */
+  notice?: string;
 }
+
+const MAX_BROWSER_LAYERS = 24;
 
 const guessRole = (
   name: string,
@@ -47,7 +51,9 @@ const guessRole = (
     n.includes('ring') ||
     n.includes('shadow') ||
     n.includes('sombra') ||
-    n.includes('ellipse')
+    n.includes('ellipse') ||
+    n.includes('design') ||
+    n.includes('shape')
   ) {
     return 'ornament';
   }
@@ -64,15 +70,63 @@ const guessRole = (
     n.includes('info') ||
     n.includes('contato') ||
     n.includes('footer') ||
-    n.includes('rodape')
+    n.includes('rodape') ||
+    n.includes('web') ||
+    n.includes('site')
   ) {
     return 'info';
   }
   if (hasText) {
-    return area > 0.08 || h > H * 0.14 ? 'title' : 'info';
+    return area > 0.06 || h > H * 0.12 ? 'title' : 'info';
   }
-  if (area > 0.16) return 'hero';
+  if (n.includes('place your image') || n.includes('image') || n.includes('foto') || area > 0.22) {
+    return 'hero';
+  }
   return h < H * 0.12 ? 'info' : 'ornament';
+};
+
+const hasFullBgChild = (group: Layer): boolean => {
+  if (!group.children) return false;
+  return group.children.some((c) => {
+    if (c.hidden) return false;
+    const cn = (c.name || '').toLowerCase();
+    if (cn.includes('background') || cn.includes('fundo') || cn === 'bg') return true;
+    if (c.children) return hasFullBgChild(c);
+    return false;
+  });
+};
+
+/**
+ * Se o PSD for um pack com várias artes empilhadas (ex.: Post 1..9),
+ * seleciona automaticamente apenas a arte visível no topo (Post 1),
+ * evitando misturar 100+ camadas de posts diferentes!
+ */
+const pickActiveRoot = (
+  psdChildren: Layer[] | undefined
+): { children: Layer[]; notice?: string } => {
+  if (!psdChildren) return { children: [] };
+  const visibleGroups = psdChildren.filter(
+    (c) => !c.hidden && c.children && c.children.length > 0
+  );
+
+  // Detecta se existem 2+ grupos top-level que parecem artes independentes (cada um com seu próprio Background)
+  const standalonePosts = visibleGroups.filter((g) => {
+    const gn = (g.name || '').toLowerCase();
+    const looksNamedPost =
+      /^(post|story|stories|feed|artboard|prancheta|slide|flyer|card|arte)\b/.test(gn);
+    return looksNamedPost || hasFullBgChild(g);
+  });
+
+  if (standalonePosts.length >= 2) {
+    // No ag-psd/PSD, o último item do array é a camada de CIMA (visível no Photoshop!)
+    const topPost = standalonePosts[standalonePosts.length - 1];
+    return {
+      children: topPost.children || [],
+      notice: `Detectamos ${standalonePosts.length} artes dentro desse arquivo — carregamos a principal ("${topPost.name || 'Arte principal'}") para não misturar camadas.`,
+    };
+  }
+
+  return { children: psdChildren };
 };
 
 const flattenLayers = (children: Layer[] | undefined): Layer[] => {
@@ -84,7 +138,9 @@ const flattenLayers = (children: Layer[] | undefined): Layer[] => {
     if (
       lname.includes('adjustment') ||
       lname.includes('color option') ||
-      lname.includes('texture')
+      lname.includes('texture') ||
+      lname.includes('gradient map') ||
+      lname === 'gradient'
     ) {
       continue;
     }
@@ -111,6 +167,8 @@ const canvasToBlobUrl = async (canvas: HTMLCanvasElement): Promise<string> => {
 
 /**
  * Lê um arquivo .PSD diretamente no navegador (sem enviar para servidor).
+ * Suporta packs multi-post (pega automaticamente a arte principal visível)
+ * e limita a 24 partes para manter prévia e export MP4 sempre fluidos.
  */
 export const parsePsdInBrowser = async (
   file: File,
@@ -131,7 +189,6 @@ export const parsePsdInBrowser = async (
   const scale = targetW / Math.max(1, W);
   const targetH = Math.round(H * scale);
 
-  // Imagem completa (original.png)
   const origCanvas = document.createElement('canvas');
   origCanvas.width = targetW;
   origCanvas.height = targetH;
@@ -140,7 +197,48 @@ export const parsePsdInBrowser = async (
     origCtx.drawImage(psd.canvas, 0, 0, targetW, targetH);
   }
 
-  const rawLayers = flattenLayers(psd.children);
+  const picked = pickActiveRoot(psd.children);
+  let rawLayers = flattenLayers(picked.children).filter((lyr) => {
+    if (!lyr.canvas) return false;
+    // Ignora blend modes de tela/sobreposição puramente decorativos (sem texto) que ficam opacos/cinzas sozinhos
+    if (
+      (lyr.blendMode === 'screen' ||
+        lyr.blendMode === 'overlay' ||
+        lyr.blendMode === 'soft light' ||
+        lyr.blendMode === 'vivid light' ||
+        lyr.blendMode === 'lighten') &&
+      !lyr.text
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  let notice = picked.notice;
+
+  // Se ainda sobrarem muitas camadas (> 24), mantém as 24 maiores/mais relevantes em ordem original
+  if (rawLayers.length > MAX_BROWSER_LAYERS) {
+    const scored = rawLayers.map((l, idx) => ({
+      l,
+      idx,
+      score:
+        (l.text ? 10000000 : 0) +
+        ((l.canvas?.width || 0) * (l.canvas?.height || 0)) +
+        ((l.name || '').toLowerCase().includes('background') ? 20000000 : 0),
+    }));
+    const keepIdx = new Set(
+      scored
+        .sort((a, b) => b.score - a.score)
+        .slice(0, MAX_BROWSER_LAYERS)
+        .map((s) => s.idx)
+    );
+    const totalBefore = rawLayers.length;
+    rawLayers = rawLayers.filter((_, idx) => keepIdx.has(idx));
+    notice = notice
+      ? `${notice} Mantivemos as ${rawLayers.length} partes principais.`
+      : `Esse arquivo tinha ${totalBefore} camadas — otimizamos para as ${rawLayers.length} partes principais para não travar.`;
+  }
+
   const layers: FlyerLayer[] = [];
 
   for (let i = 0; i < rawLayers.length; i++) {
@@ -150,17 +248,6 @@ export const parsePsdInBrowser = async (
     const isWatermark =
       label.toLowerCase().includes('elegantflyer') ||
       label.toLowerCase().includes('watermark');
-
-    // Pula camadas de fumaça/luz com blend screen/overlay que ficam cinzas sozinhas
-    if (
-      (lyr.blendMode === 'screen' ||
-        lyr.blendMode === 'overlay' ||
-        lyr.blendMode === 'soft light' ||
-        lyr.blendMode === 'vivid light') &&
-      !lyr.text
-    ) {
-      continue;
-    }
 
     onProgress?.(`Separando parte ${i + 1} de ${rawLayers.length}...`);
 
@@ -174,7 +261,6 @@ export const parsePsdInBrowser = async (
     const lh = lyr.canvas.height * scale;
     ctx.drawImage(lyr.canvas, left, top, lw, lh);
 
-    // Se psd.canvas não existiu, compõe no original
     if (!psd.canvas && !isWatermark) {
       origCtx.drawImage(lyr.canvas, left, top, lw, lh);
     }
@@ -214,5 +300,6 @@ export const parsePsdInBrowser = async (
     originalSrc,
     flyerAspectRatio: targetW / Math.max(1, targetH),
     layers,
+    notice,
   };
 };

@@ -486,6 +486,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           layers: parsed.layers,
           audio: { ...prev.audio, src: null, beatTimesSec: [] },
         }));
+        if (parsed.notice) {
+          setPaymentSuccessMsg(parsed.notice);
+        }
       }
     } catch (e) {
       setErrorMsg(
