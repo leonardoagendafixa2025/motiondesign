@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
 import {
+  AlertCircle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -8,8 +9,7 @@ import {
   Download,
   Eye,
   EyeOff,
-  FileCode2,
-  Film,
+  Flame,
   ImagePlus,
   Layers,
   Loader2,
@@ -17,7 +17,6 @@ import {
   Sparkles,
   Trash2,
   Upload,
-  AlertCircle,
 } from 'lucide-react';
 import { FlyerComposition } from '../FlyerComposition';
 import type { EnterDirection, FlyerConfig, FlyerLayer, LayerRole } from '../types';
@@ -27,20 +26,20 @@ interface AdminPageProps {
   onBackHome: () => void;
 }
 
-const ROLE_OPTIONS: Array<{ value: LayerRole; label: string; color: string }> = [
-  { value: 'background', label: 'Fundo', color: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { value: 'ornament', label: 'Enfeite', color: 'bg-sky-50 text-sky-700 border-sky-200' },
-  { value: 'hero', label: 'Imagem Principal', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  { value: 'title', label: 'Título', color: 'bg-violet-50 text-violet-700 border-violet-200' },
-  { value: 'info', label: 'Informação', color: 'bg-slate-100 text-slate-700 border-slate-200' },
+const ROLE_OPTIONS: Array<{ value: LayerRole; label: string }> = [
+  { value: 'background', label: 'Fundo' },
+  { value: 'ornament', label: 'Destaque' },
+  { value: 'hero', label: 'Foto principal' },
+  { value: 'title', label: 'Título' },
+  { value: 'info', label: 'Texto' },
 ];
 
 const ENTER_OPTIONS: Array<{ value: EnterDirection; label: string }> = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'top', label: 'Topo' },
-  { value: 'bottom', label: 'Base' },
-  { value: 'left', label: 'Esquerda' },
-  { value: 'right', label: 'Direita' },
+  { value: 'auto', label: 'Automático' },
+  { value: 'top', label: 'De cima' },
+  { value: 'bottom', label: 'De baixo' },
+  { value: 'left', label: 'Da esquerda' },
+  { value: 'right', label: 'Da direita' },
 ];
 
 export const AdminPage: React.FC<AdminPageProps> = ({
@@ -48,10 +47,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   onBackHome,
 }) => {
   const [config, setConfig] = useState<FlyerConfig>(initialConfig);
-  const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const [serverReady, setServerReady] = useState<boolean | null>(null);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [bpm, setBpm] = useState<number | null>(122.4);
 
   const [renderJob, setRenderJob] = useState<{
     id: string;
@@ -65,44 +63,38 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const pngInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
 
-  // Checa se a API local está ativa
   useEffect(() => {
     fetch('/api/health')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setApiOnline(Boolean(d?.ok)))
-      .catch(() => setApiOnline(false));
+      .then((d) => setServerReady(Boolean(d?.ok)))
+      .catch(() => setServerReady(false));
   }, []);
 
-  // Poll de progresso do render MP4
   useEffect(() => {
     if (!renderJob || renderJob.status !== 'rendering') return;
     const t = setInterval(() => {
       fetch(`/api/render/${renderJob.id}`)
         .then((r) => r.json())
-        .then((data) => {
-          setRenderJob(data);
-        })
+        .then((data) => setRenderJob(data))
         .catch(() => {});
     }, 1500);
     return () => clearInterval(t);
   }, [renderJob]);
 
-  const handleLoadExample = useCallback(async () => {
+  const handleLoadExample = useCallback(() => {
     setErrorMsg(null);
     setConfig(initialConfig);
-    setBpm(122.4);
   }, [initialConfig]);
 
   const handleUploadPsd = async (file: File) => {
     setErrorMsg(null);
-    setBusyMessage(`Extraindo camadas de "${file.name}" (pode levar ~30-60s em PSDs grandes)...`);
+    setBusyMessage(`Abrindo "${file.name}" e separando as partes...`);
     try {
       const form = new FormData();
       form.append('file', file);
       const res = await fetch('/api/upload-psd', { method: 'POST', body: form });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao extrair PSD');
-
+      if (!res.ok) throw new Error(data.error || 'Não foi possível abrir esse arquivo.');
       setConfig((prev) => ({
         ...prev,
         name: file.name.replace(/\.psd$/i, ''),
@@ -112,7 +104,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         layers: data.layers,
       }));
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Falha ao enviar PSD.');
+      setErrorMsg(
+        e instanceof Error
+          ? e.message
+          : 'Não foi possível abrir o arquivo agora.'
+      );
     } finally {
       setBusyMessage(null);
     }
@@ -121,14 +117,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const handleUploadPngs = async (files: FileList) => {
     if (!files.length) return;
     setErrorMsg(null);
-    setBusyMessage('Enviando imagens PNG...');
+    setBusyMessage('Carregando suas imagens...');
     try {
-      if (apiOnline) {
+      if (serverReady) {
         const form = new FormData();
         Array.from(files).forEach((f) => form.append('files', f));
         const res = await fetch('/api/upload-pngs', { method: 'POST', body: form });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Erro ao enviar PNGs');
+        if (!res.ok) throw new Error(data.error || 'Erro ao enviar imagens.');
         setConfig((prev) => ({
           ...prev,
           name: files[0].name.replace(/\.png$/i, ''),
@@ -138,13 +134,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           layers: data.layers,
         }));
       } else {
-        // Fallback instantâneo 100% no navegador via blob URLs
         const arr = Array.from(files);
         const urls = arr.map((f) => ({ f, url: URL.createObjectURL(f) }));
         const orig =
           urls.find((u) => u.f.name.toLowerCase().includes('original')) || urls[0];
         const layers: FlyerLayer[] = urls
-          .filter((u) => !(urls.length > 1 && u.url === orig.url && u.f.name.toLowerCase().includes('original')))
+          .filter(
+            (u) =>
+              !(
+                urls.length > 1 &&
+                u.url === orig.url &&
+                u.f.name.toLowerCase().includes('original')
+              )
+          )
           .map((u, idx) => ({
             id: `local_${idx}_${Date.now()}`,
             src: u.url,
@@ -164,7 +166,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         }));
       }
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Falha ao enviar PNGs.');
+      setErrorMsg(e instanceof Error ? e.message : 'Erro ao enviar imagens.');
     } finally {
       setBusyMessage(null);
     }
@@ -172,15 +174,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const handleUploadAudio = async (file: File) => {
     setErrorMsg(null);
-    setBusyMessage('Analisando batidas da música...');
+    setBusyMessage('Ajustando o ritmo da música...');
     try {
-      if (apiOnline) {
+      if (serverReady) {
         const form = new FormData();
         form.append('file', file);
         const res = await fetch('/api/upload-audio', { method: 'POST', body: form });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Erro ao enviar áudio');
-        setBpm(data.bpm || null);
+        if (!res.ok) throw new Error(data.error || 'Erro ao enviar a música.');
         setConfig((prev) => ({
           ...prev,
           audio: {
@@ -191,14 +192,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         }));
       } else {
         const url = URL.createObjectURL(file);
-        setBpm(null);
         setConfig((prev) => ({
           ...prev,
           audio: { ...prev.audio, src: url, beatTimesSec: [] },
         }));
       }
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Falha ao enviar música.');
+      setErrorMsg(e instanceof Error ? e.message : 'Erro ao enviar a música.');
     } finally {
       setBusyMessage(null);
     }
@@ -232,9 +232,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }));
   };
 
-  const handleExportMp4 = async () => {
-    if (!apiOnline) {
-      setErrorMsg('Servidor local desligado. Inicie com "npm run dev:all" para renderizar MP4.');
+  const handleExport = async () => {
+    if (!serverReady) {
+      setErrorMsg('O download de vídeo funciona quando o painel está rodando no seu computador.');
       return;
     }
     setErrorMsg(null);
@@ -245,7 +245,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         body: JSON.stringify({ config }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Falha ao iniciar renderização');
+      if (!res.ok) throw new Error(data.error || 'Não foi possível criar o vídeo.');
       setRenderJob({
         id: data.jobId,
         status: 'rendering',
@@ -254,20 +254,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         error: null,
       });
     } catch (e) {
-      setErrorMsg(e instanceof Error ? e.message : 'Erro ao exportar MP4.');
+      setErrorMsg(e instanceof Error ? e.message : 'Erro ao criar o vídeo.');
     }
-  };
-
-  const handleDownloadJson = () => {
-    const blob = new Blob([JSON.stringify(config, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${config.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'flyer'}.config.json`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const durationFrames = Math.max(
@@ -276,137 +264,116 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
-      {/* Topbar do Admin */}
-      <header className="sticky top-0 z-40 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4">
+    <div className="min-h-screen bg-[#060608] text-white flex flex-col">
+      {/* Glow discreto no fundo */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div className="orb-a absolute -top-40 right-0 w-[460px] h-[460px] rounded-full bg-orange-600/12 blur-[130px]" />
+        <div className="orb-b absolute bottom-0 -left-32 w-[460px] h-[460px] rounded-full bg-rose-600/10 blur-[130px]" />
+      </div>
+
+      {/* Header escuro */}
+      <header className="relative z-40 h-16 bg-[#060608]/80 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onBackHome}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-bold text-xs sm:text-sm transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 font-semibold text-xs sm:text-sm transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Site</span>
+            <span className="hidden sm:inline">Voltar</span>
           </button>
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shrink-0">
-              <Film className="w-4 h-4" />
+
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center shrink-0">
+              <Flame className="w-4 h-4 text-white" />
             </div>
             <div className="truncate">
-              <p className="text-sm font-extrabold text-slate-900 truncate">
-                Estúdio Admin
+              <p className="font-display text-sm font-bold text-white truncate">
+                Criador de Vídeo
               </p>
-              <p className="text-[11px] font-semibold text-slate-500 truncate">
-                {config.name}
-              </p>
+              <p className="text-[11px] text-zinc-400 truncate">{config.name}</p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span
-            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-              apiOnline
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-700 border-amber-200'
-            }`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                apiOnline ? 'bg-emerald-500' : 'bg-amber-500'
-              }`}
-            />
-            {apiOnline ? 'API PSD + MP4 Online' : 'Modo Prévia Local'}
-          </span>
-
-          <button
-            onClick={handleDownloadJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 font-bold text-xs transition-colors"
-            title="Baixar configuração em JSON"
-          >
-            <FileCode2 className="w-4 h-4" />
-            <span className="hidden sm:inline">JSON</span>
-          </button>
-
-          <button
-            onClick={handleExportMp4}
-            disabled={renderJob?.status === 'rendering'}
-            className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/25 transition-all"
-          >
-            {renderJob?.status === 'rendering' ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{renderJob.progress}%</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-4 h-4" />
-                <span>Exportar MP4</span>
-              </>
-            )}
-          </button>
-        </div>
+        <button
+          onClick={handleExport}
+          disabled={renderJob?.status === 'rendering'}
+          className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_30px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all active:scale-[0.97]"
+        >
+          {renderJob?.status === 'rendering' ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Criando {renderJob.progress}%</span>
+            </>
+          ) : (
+            <>
+              <Download className="w-4 h-4" />
+              <span>Baixar vídeo</span>
+            </>
+          )}
+        </button>
       </header>
 
       {/* Avisos */}
       {(busyMessage || errorMsg || renderJob?.status === 'done') && (
-        <div className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-3 space-y-2">
+        <div className="relative z-20 max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-4 space-y-2">
           {busyMessage && (
-            <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 text-sm font-semibold">
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white/[0.06] border border-orange-500/30 text-orange-200 text-sm font-medium">
+              <Loader2 className="w-4 h-4 animate-spin text-orange-400 shrink-0" />
               <span>{busyMessage}</span>
             </div>
           )}
           {errorMsg && (
-            <div className="flex items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">
+            <div className="flex items-center justify-between gap-2.5 px-4 py-3 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-sm font-medium">
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
               <button
                 onClick={() => setErrorMsg(null)}
-                className="text-xs font-extrabold underline"
+                className="text-xs font-bold underline"
               >
                 Fechar
               </button>
             </div>
           )}
           {renderJob?.status === 'done' && renderJob.downloadUrl && (
-            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-bold">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm font-semibold">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                <span>MP4 1080×1920 renderizado com sucesso!</span>
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                <span>Seu vídeo está pronto!</span>
               </div>
               <a
                 href={renderJob.downloadUrl}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold"
               >
                 <Download className="w-3.5 h-3.5" />
-                Baixar MP4
+                Baixar agora
               </a>
             </div>
           )}
         </div>
       )}
 
-      {/* Grid principal 3 colunas */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Coluna Esquerda: Uploads & Camadas */}
+      {/* Estúdio em 3 colunas */}
+      <main className="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Esquerda: Arquivos & Partes */}
         <section className="lg:col-span-4 space-y-4">
-          <div className="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm shadow-slate-200/50 space-y-3">
+          <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Upload className="w-4 h-4 text-emerald-600" />
-                <span>Arquivos do Flyer</span>
+              <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
+                <Upload className="w-4 h-4 text-orange-400" />
+                <span>Suas imagens</span>
               </h2>
               <button
                 onClick={handleLoadExample}
-                className="text-[11px] font-bold text-emerald-700 hover:underline"
+                className="text-xs font-semibold text-orange-400 hover:text-orange-300 transition-colors"
               >
-                Carregar exemplo
+                Ver exemplo
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               <input
                 ref={psdInputRef}
                 type="file"
@@ -420,15 +387,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               />
               <button
                 onClick={() => psdInputRef.current?.click()}
-                className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border-2 border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-all text-center min-h-[96px]"
+                className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-500/60 hover:bg-orange-500/10 transition-all min-h-[92px]"
               >
-                <Layers className="w-5 h-5 text-emerald-600" />
-                <span className="text-xs font-extrabold text-slate-800">
-                  Enviar .PSD
-                </span>
-                <span className="text-[10px] font-semibold text-slate-400">
-                  Extrai camadas auto
-                </span>
+                <Layers className="w-5 h-5 text-orange-400" />
+                <span className="text-xs font-bold text-white">Arquivo aberto</span>
+                <span className="text-[10px] text-zinc-400">Photoshop (.psd)</span>
               </button>
 
               <input
@@ -444,15 +407,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               />
               <button
                 onClick={() => pngInputRef.current?.click()}
-                className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border-2 border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-all text-center min-h-[96px]"
+                className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] hover:border-orange-500/60 hover:bg-orange-500/10 transition-all min-h-[92px]"
               >
-                <ImagePlus className="w-5 h-5 text-sky-600" />
-                <span className="text-xs font-extrabold text-slate-800">
-                  PNGs em camadas
-                </span>
-                <span className="text-[10px] font-semibold text-slate-400">
-                  Ou só original.png
-                </span>
+                <ImagePlus className="w-5 h-5 text-rose-400" />
+                <span className="text-xs font-bold text-white">Imagens</span>
+                <span className="text-[10px] text-zinc-400">Uma ou várias</span>
               </button>
             </div>
 
@@ -469,48 +428,35 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             />
             <button
               onClick={() => audioInputRef.current?.click()}
-              className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-50 hover:bg-emerald-50/60 border border-slate-200/80 hover:border-emerald-300 transition-all"
+              className="w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all text-left"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Music className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="text-xs font-bold text-slate-700 truncate">
-                  {config.audio.src
-                    ? config.audio.src.split('/').pop()
-                    : 'Adicionar música opcional (.mp3 / .wav)'}
-                </span>
-              </div>
-              {bpm && (
-                <span className="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  {bpm} BPM
-                </span>
-              )}
+              <Music className="w-4 h-4 text-orange-400 shrink-0" />
+              <span className="text-xs font-semibold text-zinc-200 truncate">
+                {config.audio.src
+                  ? config.audio.src.split('/').pop()
+                  : 'Adicionar música (opcional)'}
+              </span>
             </button>
           </div>
 
-          {/* Lista de Camadas */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm shadow-slate-200/50">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-emerald-600" />
-                <span>Camadas ({config.layers.length})</span>
-              </h2>
-              <span className="text-[11px] font-semibold text-slate-400">
-                {config.layers.length === 0 ? 'Modo blocos' : 'Ordem = z-index'}
-              </span>
-            </div>
+          <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl">
+            <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
+              <Layers className="w-4 h-4 text-orange-400" />
+              <span>Partes do flyer ({config.layers.length})</span>
+            </h2>
 
             {config.layers.length === 0 ? (
-              <div className="p-6 text-center rounded-2xl bg-slate-50 border border-slate-100">
-                <Sparkles className="w-6 h-6 text-slate-400 mx-auto mb-2" />
-                <p className="text-xs font-bold text-slate-600">
-                  Nenhuma camada separada ainda.
+              <div className="p-6 text-center rounded-2xl bg-white/[0.02] border border-white/[0.06]">
+                <Sparkles className="w-6 h-6 text-orange-400 mx-auto mb-2" />
+                <p className="text-xs font-semibold text-zinc-300">
+                  Imagem única carregada.
                 </p>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  No modo automático, o original.png é revelado por blocos (topo, meio, rodapé).
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Ela será revelada em blocos suaves automaticamente.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1 thin-scroll">
+              <div className="space-y-2 max-h-[450px] overflow-y-auto pr-1 thin-scroll">
                 {config.layers.map((layer, idx) => {
                   const isVisible = layer.visible !== false;
                   return (
@@ -518,12 +464,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       key={layer.id}
                       className={`p-3 rounded-2xl border transition-all ${
                         isVisible
-                          ? 'bg-slate-50/70 border-slate-200/80'
-                          : 'bg-slate-50/30 border-slate-100 opacity-55'
+                          ? 'bg-white/[0.04] border-white/[0.08]'
+                          : 'bg-white/[0.015] border-white/[0.04] opacity-45'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <div className="w-10 h-12 rounded-lg overflow-hidden bg-slate-900/5 border border-slate-200 shrink-0 flex items-center justify-center">
+                        <div className="w-10 h-12 rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0">
                           <img
                             src={layer.src}
                             alt={layer.label}
@@ -538,7 +484,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             onChange={(e) =>
                               updateLayer(layer.id, { label: e.target.value })
                             }
-                            className="w-full text-xs font-bold text-slate-900 bg-transparent border-b border-transparent focus:border-emerald-400 focus:outline-none truncate"
+                            className="w-full text-xs font-semibold text-white bg-transparent border-b border-transparent focus:border-orange-400 focus:outline-none truncate"
                           />
                           <div className="flex items-center gap-1.5 mt-1.5">
                             <select
@@ -548,7 +494,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                   role: e.target.value as LayerRole,
                                 })
                               }
-                              className="text-[11px] font-bold px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 focus:border-emerald-400 focus:outline-none"
+                              className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-[#14141a] border border-white/10 text-zinc-200 focus:border-orange-400 focus:outline-none"
                             >
                               {ROLE_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
@@ -565,7 +511,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                     enterFrom: e.target.value as EnterDirection,
                                   })
                                 }
-                                className="text-[11px] font-semibold px-1.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 focus:outline-none"
+                                className="text-[11px] px-1.5 py-1 rounded-lg bg-[#14141a] border border-white/10 text-zinc-300 focus:outline-none"
                               >
                                 {ENTER_OPTIONS.map((opt) => (
                                   <option key={opt.value} value={opt.value}>
@@ -582,16 +528,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             <button
                               onClick={() => moveLayer(idx, -1)}
                               disabled={idx === 0}
-                              className="p-1 rounded-md hover:bg-slate-200 disabled:opacity-30 text-slate-600"
-                              title="Subir"
+                              className="p-1 rounded-md hover:bg-white/10 disabled:opacity-25 text-zinc-300"
+                              title="Trazer para frente"
                             >
                               <ArrowUp className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => moveLayer(idx, 1)}
                               disabled={idx === config.layers.length - 1}
-                              className="p-1 rounded-md hover:bg-slate-200 disabled:opacity-30 text-slate-600"
-                              title="Descer"
+                              className="p-1 rounded-md hover:bg-white/10 disabled:opacity-25 text-zinc-300"
+                              title="Mandar para trás"
                             >
                               <ArrowDown className="w-3.5 h-3.5" />
                             </button>
@@ -601,19 +547,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               onClick={() =>
                                 updateLayer(layer.id, { visible: !isVisible })
                               }
-                              className="p-1 rounded-md hover:bg-slate-200 text-slate-600"
-                              title={isVisible ? 'Ocultar' : 'Mostrar'}
+                              className="p-1 rounded-md hover:bg-white/10 text-zinc-300"
+                              title={isVisible ? 'Esconder' : 'Mostrar'}
                             >
                               {isVisible ? (
-                                <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                                <Eye className="w-3.5 h-3.5 text-orange-400" />
                               ) : (
                                 <EyeOff className="w-3.5 h-3.5" />
                               )}
                             </button>
                             <button
                               onClick={() => removeLayer(layer.id)}
-                              className="p-1 rounded-md hover:bg-rose-100 text-rose-500"
-                              title="Remover"
+                              className="p-1 rounded-md hover:bg-rose-500/20 text-rose-400"
+                              title="Excluir"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -628,10 +574,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </section>
 
-        {/* Coluna Central: Player Remotion ao vivo */}
+        {/* Centro: Player ao vivo */}
         <section className="lg:col-span-5 flex flex-col items-center">
-          <div className="w-full max-w-[400px] bg-slate-950 rounded-[32px] p-3 shadow-2xl shadow-slate-900/20 ring-1 ring-white/10">
-            <div className="rounded-[24px] overflow-hidden bg-black aspect-[9/16]">
+          <div className="w-full max-w-[395px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)]">
+            <div className="rounded-[26px] overflow-hidden bg-black aspect-[9/16]">
               <Player
                 key={`${config.originalSrc}-${config.durationInSeconds}-${config.mode}`}
                 component={FlyerComposition}
@@ -646,52 +592,36 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 acknowledgeRemotionLicense
               />
             </div>
-
-            <div className="mt-3 px-2 grid grid-cols-6 gap-1 text-center">
-              {[
-                { label: 'BG', color: 'bg-amber-500' },
-                { label: 'Hero', color: 'bg-emerald-500' },
-                { label: 'Título', color: 'bg-sky-500' },
-                { label: 'Info', color: 'bg-violet-500' },
-                { label: 'Mont.', color: 'bg-pink-500' },
-                { label: 'Stop', color: 'bg-slate-400' },
-              ].map((b) => (
-                <div key={b.label} className="space-y-1">
-                  <div className={`h-1.5 rounded-full ${b.color}`} />
-                  <span className="block text-[9px] font-bold text-slate-400 uppercase">
-                    {b.label}
-                  </span>
-                </div>
-              ))}
-            </div>
           </div>
         </section>
 
-        {/* Coluna Direita: Controles */}
+        {/* Direita: Ajustes simples */}
         <section className="lg:col-span-3 space-y-4">
-          <div className="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm shadow-slate-200/50 space-y-4">
-            <h2 className="text-sm font-extrabold text-slate-900">
-              Configurações do Vídeo
+          <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-5">
+            <h2 className="font-display text-sm font-bold text-white">
+              Ajustes rápidos
             </h2>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-500">
-                Nome do projeto
+              <label className="text-xs font-medium text-zinc-400">
+                Nome do vídeo
               </label>
               <input
                 type="text"
                 value={config.name}
                 onChange={(e) => setConfig({ ...config, name: e.target.value })}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-medium text-white focus:border-orange-400 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-500">Modo</label>
+              <label className="text-xs font-medium text-zinc-400">
+                Estilo de entrada
+              </label>
               <div className="grid grid-cols-3 gap-1.5">
                 {[
                   { id: 'auto', label: 'Auto' },
-                  { id: 'layers', label: 'Camadas' },
+                  { id: 'layers', label: 'Partes' },
                   { id: 'blocks', label: 'Blocos' },
                 ].map((m) => (
                   <button
@@ -704,8 +634,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     }
                     className={`py-2 rounded-xl text-xs font-bold border transition-all ${
                       config.mode === m.id
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                        : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
+                        ? 'bg-orange-500 text-black border-orange-400'
+                        : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
                     }`}
                   >
                     {m.label}
@@ -714,10 +644,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold">
-                <span className="text-slate-500">Duração</span>
-                <span className="text-slate-900">{config.durationInSeconds} s</span>
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs font-semibold">
+                <span className="text-zinc-400">Duração</span>
+                <span className="text-white">{config.durationInSeconds} s</span>
               </div>
               <input
                 type="range"
@@ -731,14 +661,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     durationInSeconds: Number(e.target.value),
                   })
                 }
-                className="w-full accent-emerald-600"
+                className="studio-range w-full"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold">
-                <span className="text-slate-500">Intervalo das infos</span>
-                <span className="text-slate-900">
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs font-semibold">
+                <span className="text-zinc-400">Ritmo dos textos</span>
+                <span className="text-white">
                   {config.infoStaggerSec.toFixed(2)} s
                 </span>
               </div>
@@ -754,14 +684,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     infoStaggerSec: Number(e.target.value),
                   })
                 }
-                className="w-full accent-emerald-600"
+                className="studio-range w-full"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold">
-                <span className="text-slate-500">Desfoque do fundo</span>
-                <span className="text-slate-900">{config.backdropBlurPx} px</span>
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs font-semibold">
+                <span className="text-zinc-400">Fundo desfocado</span>
+                <span className="text-white">{config.backdropBlurPx}</span>
               </div>
               <input
                 type="range"
@@ -775,14 +705,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     backdropBlurPx: Number(e.target.value),
                   })
                 }
-                className="w-full accent-emerald-600"
+                className="studio-range w-full"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold">
-                <span className="text-slate-500">Volume da música</span>
-                <span className="text-slate-900">
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs font-semibold">
+                <span className="text-zinc-400">Volume da música</span>
+                <span className="text-white">
                   {Math.round((config.audio.volume ?? 0.85) * 100)}%
                 </span>
               </div>
@@ -798,17 +728,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     audio: { ...config.audio, volume: Number(e.target.value) },
                   })
                 }
-                className="w-full accent-emerald-600"
+                className="studio-range w-full"
               />
             </div>
 
-            <label className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 cursor-pointer">
+            <label className="flex items-center justify-between gap-3 pt-3 border-t border-white/[0.08] cursor-pointer">
               <div>
-                <span className="text-xs font-extrabold text-slate-800 block">
-                  Motion blur leve
+                <span className="text-xs font-bold text-white block">
+                  Movimento suave
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  Desativado no final parado
+                <span className="text-[11px] text-zinc-500">
+                  Mais fluido nas transições
                 </span>
               </div>
               <input
@@ -823,7 +753,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     },
                   })
                 }
-                className="w-5 h-5 accent-emerald-600 rounded"
+                className="w-5 h-5 accent-orange-500 rounded"
               />
             </label>
           </div>
