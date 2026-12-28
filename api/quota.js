@@ -1,4 +1,5 @@
 import { getClientIp, sha256, sbFetch, getSupabaseConfig } from './_shared.js';
+import { sendTelegramAlert } from './_telegram.js';
 
 async function findQuota(ipHash, deviceHash) {
   const filter = deviceHash
@@ -76,6 +77,9 @@ export default async function handler(req, res) {
               updated_at: new Date().toISOString(),
             }),
           });
+          await sendTelegramAlert(
+            `🎬 <b>Novo vídeo grátis baixado!</b>\nID: <code>${ipHash.slice(0, 10)}…</code>`
+          );
           return res.status(200).json({
             ok: true,
             used: 'free',
@@ -96,6 +100,9 @@ export default async function handler(req, res) {
               updated_at: new Date().toISOString(),
             }),
           });
+          await sendTelegramAlert(
+            `🎬 <b>Vídeo baixado com crédito!</b>\nID: <code>${ipHash.slice(0, 10)}…</code>\nCréditos restantes: <b>${nextCredits}</b>`
+          );
           return res.status(200).json({
             ok: true,
             used: 'paid',
