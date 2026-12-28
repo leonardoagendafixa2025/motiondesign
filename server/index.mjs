@@ -64,9 +64,9 @@ app.get('/api/default-flyer', (_req, res) => {
   res.json({
     name: 'Fight Club — Fight Flyer',
     width: 1080,
-    height: 1920,
+    height: 1350,
     fps: 30,
-    durationInSeconds: 15,
+    durationInSeconds: 12,
     originalSrc: '/flyer/original.png',
     flyerAspectRatio: 1080 / 1389,
     mode: 'layers',

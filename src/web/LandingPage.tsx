@@ -229,7 +229,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   }}
                 />
                 <div className="relative rounded-[36px] bg-[#0a0a0e] p-2.5">
-                  <div className="rounded-[28px] overflow-hidden bg-black aspect-[9/16]">
+                  <div
+                    className="rounded-[28px] overflow-hidden bg-black"
+                    style={{
+                      aspectRatio: `${demoConfig.width} / ${demoConfig.height}`,
+                    }}
+                  >
                     <Player
                       component={FlyerComposition}
                       inputProps={{ config: demoConfig }}
