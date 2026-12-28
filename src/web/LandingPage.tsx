@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
 import {
   ArrowRight,
-  Flame,
   Music,
   Play,
   Sparkles,
@@ -128,9 +127,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <header className="sticky top-0 z-40 bg-[#060608]/70 backdrop-blur-xl border-b border-white/[0.06]">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center shadow-[0_0_24px_rgba(249,115,22,0.45)]">
-              <Flame className="w-5 h-5 text-white stroke-[2.2]" />
-            </div>
+            <img
+              src="/favicon.png"
+              alt="MotionFlyer"
+              className="w-10 h-10 object-contain shrink-0 drop-shadow-[0_0_16px_rgba(168,85,247,0.5)]"
+            />
             <span className="font-display font-bold text-lg tracking-tight text-white">
               MotionFlyer
             </span>
@@ -432,7 +433,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <footer className="relative z-10 border-t border-white/[0.06] py-8 px-5 sm:px-8">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-zinc-500">
           <div className="flex items-center gap-2 font-semibold text-zinc-400">
-            <Flame className="w-4 h-4 text-orange-500" />
+            <img src="/favicon.png" alt="MotionFlyer" className="w-5 h-5 object-contain" />
             <span>MotionFlyer</span>
           </div>
           <button

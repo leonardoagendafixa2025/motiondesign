@@ -10,7 +10,6 @@ import {
   Download,
   Eye,
   EyeOff,
-  Flame,
   Loader2,
   Lock,
   LogOut,
@@ -422,9 +421,11 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
     <div className="min-h-screen bg-[#060608] text-white">
       <header className="sticky top-0 z-30 h-16 bg-[#060608]/85 backdrop-blur-xl border-b border-white/[0.08] px-5 sm:px-8 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center">
-            <Flame className="w-5 h-5 text-white" />
-          </div>
+          <img
+            src="/favicon.png"
+            alt="MotionFlyer"
+            className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_0_12px_rgba(168,85,247,0.45)]"
+          />
           <div>
             <p className="font-display font-bold text-sm">Super Admin</p>
             <p className="text-[11px] text-zinc-400">

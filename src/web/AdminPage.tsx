@@ -10,7 +10,6 @@ import {
   Download,
   Eye,
   EyeOff,
-  Flame,
   ImagePlus,
   Layers,
   Loader2,
@@ -681,9 +680,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </button>
 
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center shrink-0">
-              <Flame className="w-4 h-4 text-white" />
-            </div>
+            <img
+              src="/favicon.png"
+              alt="MotionFlyer"
+              className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_0_12px_rgba(168,85,247,0.45)]"
+            />
             <div className="truncate">
               <p className="font-display text-sm font-bold text-white truncate whitespace-nowrap">
                 Criador
