@@ -22,6 +22,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Wallet,
   Wand2,
   X,
 } from 'lucide-react';
@@ -39,10 +40,14 @@ import type {
 } from '../types';
 import { MUSIC_GALLERY, type MusicTrack } from './musicGallery';
 import {
+  CREDIT_PACKAGES,
+  VIDEO_PRICE_CENTS,
   consumeQuota,
   createInfinitePayCheckout,
   fetchQuota,
+  formatBRL,
   getOrCreateDeviceId,
+  type CheckoutPlanId,
   type QuotaState,
 } from './quotaClient';
 
@@ -166,10 +171,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [quota, setQuota] = useState<QuotaState>({
     freeAvailable: true,
     paidCredits: 0,
+    walletCents: 0,
     canExport: true,
   });
   const [payModalOpen, setPayModalOpen] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<CheckoutPlanId>('pack5');
+  const [customWalletInput, setCustomWalletInput] = useState('20');
   const [payLoading, setPayLoading] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+
+  const parseBrlToCents = (raw: string): number => {
+    const cleaned = raw.replace(/[^\d.,]/g, '');
+    if (!cleaned) return 0;
+    const normalized = cleaned.includes(',')
+      ? cleaned.replace(/\./g, '').replace(',', '.')
+      : cleaned;
+    const val = Number(normalized);
+    if (!Number.isFinite(val) || val <= 0) return 0;
+    return Math.round(val * 100);
+  };
+
+  const walletCents = Math.max(0, Number(quota.walletCents) || 0);
+  const customWalletCents = parseBrlToCents(customWalletInput);
   const [couponCode, setCouponCode] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponMsg, setCouponMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -418,7 +441,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           .then((data) => {
             if (data?.ok && data?.state) {
               setQuota(data.state);
-              setPaymentSuccessMsg('Pagamento aprovado! +1 crédito liberado — já pode gerar e baixar seu vídeo.');
+              if (data.orderType === 'wallet' && Number(data.walletAddedCents) > 0) {
+                setPaymentSuccessMsg(
+                  `Pagamento aprovado! ${formatBRL(data.walletAddedCents)} adicionados ao seu saldo — já pode gerar e baixar seus vídeos.`
+                );
+              } else {
+                const added = Math.max(1, Number(data.creditsAdded) || 1);
+                setPaymentSuccessMsg(
+                  `Pagamento aprovado! +${added} crédito${added > 1 ? 's' : ''} liberado${added > 1 ? 's' : ''} — já pode gerar e baixar seu vídeo.`
+                );
+              }
               setPayModalOpen(false);
             } else {
               fetchQuota().then(setQuota);
@@ -649,20 +681,34 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   const handlePayNow = async () => {
+    setPayError(null);
+    if (selectedPlan === 'wallet') {
+      if (customWalletCents < VIDEO_PRICE_CENTS) {
+        setPayError('O valor mínimo para depósito é R$ 2,00.');
+        return;
+      }
+      if (customWalletCents > 50000) {
+        setPayError('O valor máximo por depósito é R$ 500,00.');
+        return;
+      }
+    }
     setPayLoading(true);
     setErrorMsg(null);
     try {
       const url = await createInfinitePayCheckout({
+        plan: selectedPlan,
+        amountCents: selectedPlan === 'wallet' ? customWalletCents : undefined,
         email: authUser?.email,
         phone: authUser?.phone,
       });
       window.location.href = url;
     } catch (e) {
-      setErrorMsg(
+      const msg =
         e instanceof Error
           ? e.message
-          : 'Não foi possível abrir o pagamento agora.'
-      );
+          : 'Não foi possível abrir o pagamento agora.';
+      setPayError(msg);
+      setErrorMsg(msg);
       setPayLoading(false);
     }
   };
@@ -732,21 +778,34 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
           ) : null}
 
-          <span
-            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
+          <button
+            type="button"
+            onClick={() => {
+              setPayError(null);
+              setPayModalOpen(true);
+            }}
+            title="Ver créditos, pacotes ou adicionar saldo"
+            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all active:scale-[0.97] ${
               quota.freeAvailable
-                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                : quota.paidCredits > 0
-                ? 'bg-orange-500/15 text-orange-300 border-orange-500/30'
-                : 'bg-white/[0.06] text-zinc-300 border-white/10'
+                ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30'
+                : quota.paidCredits > 0 || walletCents >= VIDEO_PRICE_CENTS
+                ? 'bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border-orange-500/30'
+                : 'bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 border-white/10'
             }`}
           >
-            {quota.freeAvailable
-              ? '1 vídeo grátis disponível'
-              : quota.paidCredits > 0
-              ? `${quota.paidCredits} crédito${quota.paidCredits > 1 ? 's' : ''} disponível`
-              : 'R$ 2,00 por vídeo'}
-          </span>
+            <Wallet className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {quota.freeAvailable
+                ? '1 vídeo grátis'
+                : quota.paidCredits > 0 && walletCents > 0
+                ? `${quota.paidCredits} créd. · ${formatBRL(walletCents)}`
+                : quota.paidCredits > 0
+                ? `${quota.paidCredits} crédito${quota.paidCredits > 1 ? 's' : ''}`
+                : walletCents > 0
+                ? `Saldo: ${formatBRL(walletCents)}`
+                : 'Adicionar saldo'}
+            </span>
+          </button>
 
           <button
             onClick={handleExport}
@@ -1555,6 +1614,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 />
               </label>
 
+              {/* Meu saldo e pacotes (visível no celular e desktop) */}
+              <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Wallet className="w-3.5 h-3.5 text-orange-400" />
+                      Meu saldo e créditos
+                    </p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      {quota.freeAvailable
+                        ? '1 vídeo grátis disponível'
+                        : `${quota.paidCredits} crédito${quota.paidCredits === 1 ? '' : 's'} · ${formatBRL(walletCents)} em saldo`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayError(null);
+                      setPayModalOpen(true);
+                    }}
+                    className="shrink-0 px-3.5 py-2 min-h-[38px] rounded-xl bg-orange-500/20 hover:bg-orange-500 hover:text-black border border-orange-400/30 text-orange-300 text-xs font-bold transition-all active:scale-[0.97]"
+                  >
+                    Adicionar
+                  </button>
+                </div>
+              </div>
+
               {authUser && import.meta.env.VITE_TELEGRAM_BOT_USERNAME ? (
                 <div className="pt-3 border-t border-white/[0.08]">
                   <a
@@ -1822,42 +1908,199 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </div>
       )}
 
-      {/* Modal de Pagamento R$ 2,00 via InfinitePay */}
+      {/* Modal de Pacotes (1, 5, 10 vídeos) e Saldo Livre via InfinitePay */}
       {payModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
-          <div className="relative w-full max-w-md rounded-[32px] p-7 bg-[#0f0f15] border border-white/15 shadow-[0_30px_100px_rgba(0,0,0,0.8)] space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+          <div className="relative w-full max-w-lg my-auto rounded-[28px] p-5 sm:p-7 bg-[#0f0f15] border border-white/15 shadow-[0_30px_100px_rgba(0,0,0,0.85)] space-y-4">
             <button
               onClick={() => setPayModalOpen(false)}
-              className="absolute top-4 right-4 p-2 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-zinc-400 hover:text-white transition-colors"
+              className="absolute top-4 right-4 p-2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-zinc-400 hover:text-white transition-colors"
               aria-label="Fechar"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500/25 to-rose-500/25 border border-orange-400/30 flex items-center justify-center text-orange-400">
-              <Lock className="w-6 h-6" />
+            <div className="flex items-start gap-3 pr-10">
+              <div className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-orange-500/25 to-rose-500/25 border border-orange-400/30 flex items-center justify-center text-orange-400">
+                <Wallet className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
+                  {quota.freeAvailable || quota.paidCredits > 0 || walletCents >= VIDEO_PRICE_CENTS
+                    ? 'Pacotes e saldo da conta'
+                    : 'Escolha como prefere continuar'}
+                </h3>
+                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                  Pague <strong className="text-white">1 vídeo</strong>, economize com pacote ou coloque{' '}
+                  <strong className="text-orange-400">saldo livre</strong> para usar quando quiser.
+                </p>
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="font-display text-2xl font-bold text-white">
-                Seu vídeo grátis já foi usado
-              </h3>
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                Cada pessoa tem direito a <strong className="text-white">1 vídeo grátis</strong>.
-                Para gerar e baixar este novo vídeo, libere por apenas{' '}
-                <strong className="text-orange-400">R$ 2,00</strong> no Pix ou cartão.
-              </p>
+            {/* Resumo atual */}
+            <div className="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-white/[0.03] border border-white/[0.08] text-xs">
+              <div>
+                <span className="text-zinc-500 block">Créditos de pacote</span>
+                <strong className="text-white font-display text-base">
+                  {quota.paidCredits} vídeo{quota.paidCredits === 1 ? '' : 's'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-zinc-500 block">Saldo na conta</span>
+                <strong className="text-emerald-300 font-display text-base">
+                  {formatBRL(walletCents)}
+                </strong>
+              </div>
             </div>
 
-            <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/[0.08] flex items-center justify-between">
-              <span className="text-sm font-medium text-zinc-300">
-                1 vídeo animado pronto
-              </span>
-              <span className="font-display text-2xl font-bold text-white">
-                R$ 2,00
-              </span>
+            {/* 3 pacotes fixos */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {CREDIT_PACKAGES.map((pkg) => {
+                const active = selectedPlan === pkg.id;
+                return (
+                  <button
+                    key={pkg.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPlan(pkg.id);
+                      setPayError(null);
+                    }}
+                    className={`relative text-left p-3.5 min-h-[104px] rounded-2xl border transition-all duration-150 active:scale-[0.98] flex flex-col justify-between gap-2 ${
+                      active
+                        ? 'bg-orange-500/15 border-orange-400 shadow-[0_0_24px_rgba(249,115,22,0.25)]'
+                        : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {pkg.badge && (
+                      <span
+                        className={`absolute -top-2.5 left-3 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${
+                          pkg.id === 'pack5'
+                            ? 'bg-orange-500 text-black'
+                            : 'bg-emerald-500 text-black'
+                        }`}
+                      >
+                        {pkg.badge}
+                      </span>
+                    )}
+                    <div className="flex items-start justify-between gap-2 pt-1">
+                      <span className="text-xs font-bold text-white leading-tight">
+                        {pkg.title}
+                      </span>
+                      {pkg.discountLabel && (
+                        <span className="shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
+                          {pkg.discountLabel}
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-display text-xl font-bold text-white leading-none">
+                        {formatBRL(pkg.priceCents)}
+                      </p>
+                      <p className="text-[10px] text-zinc-400 mt-1">{pkg.unitLabel}</p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
+            {/* Opção 4: Colocar saldo livre */}
+            <div
+              onClick={() => {
+                setSelectedPlan('wallet');
+                setPayError(null);
+              }}
+              className={`cursor-pointer rounded-2xl p-4 border transition-all duration-150 space-y-3 ${
+                selectedPlan === 'wallet'
+                  ? 'bg-emerald-500/10 border-emerald-400/70 shadow-[0_0_24px_rgba(16,185,129,0.18)]'
+                  : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.05]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-white">Colocar saldo na conta</p>
+                  <p className="text-[11px] text-zinc-400">
+                    Deposite o quanto quiser (cada vídeo desconta R$ 2,00)
+                  </p>
+                </div>
+                <span
+                  className={`w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center ${
+                    selectedPlan === 'wallet'
+                      ? 'border-emerald-400 bg-emerald-400'
+                      : 'border-zinc-600'
+                  }`}
+                >
+                  {selectedPlan === 'wallet' && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-black" />
+                  )}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {['10', '20', '50'].map((val) => {
+                  const activeChip =
+                    selectedPlan === 'wallet' && customWalletInput === val;
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedPlan('wallet');
+                        setCustomWalletInput(val);
+                        setPayError(null);
+                      }}
+                      className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold border transition-all ${
+                        activeChip
+                          ? 'bg-emerald-500 text-black border-emerald-400'
+                          : 'bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 border-white/10'
+                      }`}
+                    >
+                      R$ {val}
+                    </button>
+                  );
+                })}
+                <div
+                  className="relative flex-1 min-w-[120px]"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400">
+                    R$
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={customWalletInput}
+                    onFocus={() => setSelectedPlan('wallet')}
+                    onChange={(e) => {
+                      setSelectedPlan('wallet');
+                      setCustomWalletInput(e.target.value);
+                      setPayError(null);
+                    }}
+                    placeholder="Outro valor"
+                    aria-label="Valor em reais para depositar"
+                    className="w-full pl-9 pr-3 py-2 min-h-[38px] rounded-xl bg-black/40 border border-white/15 text-sm font-bold text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {selectedPlan === 'wallet' && (
+                <p className="text-[11px] font-medium text-emerald-300">
+                  {customWalletCents < VIDEO_PRICE_CENTS
+                    ? 'Valor mínimo para depósito: R$ 2,00'
+                    : customWalletCents > 50000
+                    ? 'Valor máximo por depósito: R$ 500,00'
+                    : (() => {
+                        const vids = Math.floor(customWalletCents / VIDEO_PRICE_CENTS);
+                        const rest = customWalletCents % VIDEO_PRICE_CENTS;
+                        return `Dá para fazer ${vids} vídeo${vids > 1 ? 's' : ''}${
+                          rest > 0 ? ` e ainda sobram ${formatBRL(rest)} de saldo.` : '.'
+                        }`;
+                      })()}
+                </p>
+              )}
+            </div>
+
+            {/* Cupom promocional */}
             <form onSubmit={handleRedeemCoupon} className="space-y-1.5">
               <div className="flex gap-2">
                 <input
@@ -1865,12 +2108,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                   placeholder="Cupom promocional (opcional)"
-                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-mono text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white/[0.05] border border-white/10 text-xs font-mono text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={couponLoading || !couponCode.trim()}
-                  className="px-4 py-2.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.18] disabled:opacity-40 text-xs font-bold text-white transition-all"
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl bg-white/[0.1] hover:bg-white/[0.18] disabled:opacity-40 text-xs font-bold text-white transition-all"
                 >
                   {couponLoading ? '...' : 'Usar'}
                 </button>
@@ -1886,10 +2129,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               )}
             </form>
 
+            {payError && (
+              <p className="text-xs font-semibold text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-xl px-3.5 py-2">
+                {payError}
+              </p>
+            )}
+
             <button
               onClick={handlePayNow}
               disabled={payLoading}
-              className="w-full inline-flex items-center justify-center gap-2 py-4 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_40px_rgba(249,115,22,0.55)] disabled:opacity-60 text-white font-bold text-base transition-all active:scale-[0.98]"
+              className="w-full inline-flex items-center justify-center gap-2 py-4 min-h-[52px] rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_40px_rgba(249,115,22,0.55)] disabled:opacity-60 text-white font-bold text-sm sm:text-base transition-all active:scale-[0.98]"
             >
               {payLoading ? (
                 <>
@@ -1898,14 +2147,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-5 h-5" />
-                  <span>Pagar R$ 2,00 com InfinitePay</span>
+                  <Sparkles className="w-5 h-5 shrink-0" />
+                  <span>
+                    {selectedPlan === 'single'
+                      ? 'Pagar R$ 2,00 (1 vídeo)'
+                      : selectedPlan === 'pack5'
+                      ? 'Comprar 5 vídeos por R$ 8,00'
+                      : selectedPlan === 'pack10'
+                      ? 'Comprar 10 vídeos por R$ 15,00'
+                      : `Depositar ${formatBRL(customWalletCents)} de saldo`}
+                  </span>
                 </>
               )}
             </button>
 
             <p className="text-[11px] text-center text-zinc-500">
-              Pagamento seguro para <span className="text-zinc-300 font-semibold">$toyesterday</span> · Liberação automática após aprovação.
+              Pagamento seguro para <span className="text-zinc-300 font-semibold">$toyesterday</span> · Você preenche os dados 1 só vez e o crédito/saldo entra na hora.
             </p>
           </div>
         </div>

@@ -46,10 +46,14 @@ export default async function handler(req, res) {
       ok: true,
       paid: true,
       alreadyProcessed: Boolean(result.alreadyProcessed),
+      orderType: result.orderType || 'credits',
+      creditsAdded: Number(result.creditsAdded) || 0,
+      walletAddedCents: Number(result.walletAddedCents) || 0,
       state: {
         freeAvailable: false,
-        paidCredits: result.paidCredits,
-        canExport: result.paidCredits > 0,
+        paidCredits: Number(result.paidCredits) || 0,
+        walletCents: Number(result.walletCents) || 0,
+        canExport: (Number(result.paidCredits) || 0) > 0 || (Number(result.walletCents) || 0) >= 200,
         configured: true,
       },
     });

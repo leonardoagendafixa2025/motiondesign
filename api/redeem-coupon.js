@@ -88,6 +88,7 @@ export default async function handler(req, res) {
       state: {
         freeAvailable: !(current?.free_used ?? true),
         paidCredits: nextCredits,
+        walletCents: Number(current?.wallet_cents) || 0,
         canExport: true,
       },
     });

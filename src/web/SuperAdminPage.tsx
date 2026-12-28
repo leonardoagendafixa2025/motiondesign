@@ -33,6 +33,7 @@ interface AdminStats {
     pendingOrdersCount: number;
     freeUsedCount: number;
     openCredits: number;
+    openWalletReais?: number;
     usersCount: number;
     conversionToSignup: number;
     conversionToPaid: number;
@@ -43,6 +44,8 @@ interface AdminStats {
   orders: Array<{
     order_nsu: string;
     amount_cents: number;
+    order_type?: string;
+    credits_to_add?: number;
     status: string;
     created_at: string;
     paid_at?: string;
@@ -68,6 +71,7 @@ interface AdminStats {
     ip_short: string;
     free_used: boolean;
     paid_credits: number;
+    wallet_cents?: number;
     updated_at: string;
   }>;
 }
@@ -87,6 +91,13 @@ const fmtDate = (iso?: string) => {
   } catch {
     return iso;
   }
+};
+
+const orderTypeLabel = (o: { order_nsu: string; order_type?: string; credits_to_add?: number }) => {
+  if (o.order_nsu.startsWith('cupom_')) return 'Cupom';
+  if (o.order_type === 'wallet' || o.order_nsu.startsWith('mfw_')) return 'Saldo livre';
+  const c = Number(o.credits_to_add) || (o.order_nsu.startsWith('mf10_') ? 10 : o.order_nsu.startsWith('mf5_') ? 5 : 1);
+  return c === 1 ? '1 vídeo' : `Pacote ${c}`;
 };
 
 const MONTHLY_GOAL = 500;
@@ -481,7 +492,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
           {[
             { icon: DollarSign, label: 'Faturamento total', value: fmtBRL(s.totalRevenueReais), sub: `Hoje: ${fmtBRL(s.revenueTodayReais)}`, color: 'text-emerald-400' },
-            { icon: CreditCard, label: 'Vendas pagas', value: s.paidOrdersCount, sub: `${s.openCredits} crédito(s) aberto(s)`, color: 'text-orange-400' },
+            { icon: CreditCard, label: 'Vendas pagas', value: s.paidOrdersCount, sub: `${s.openCredits} créd. · ${fmtBRL(s.openWalletReais || 0)}`, color: 'text-orange-400' },
             { icon: Clock, label: 'Pendentes', value: s.pendingOrdersCount, sub: 'Aguardando Pix', color: 'text-amber-300' },
             { icon: Video, label: 'Testes grátis', value: s.freeUsedCount, sub: 'Pessoas únicas', color: 'text-sky-400' },
             { icon: Users, label: 'Cadastros', value: s.usersCount, sub: `${s.conversionToSignup}% dos testes`, color: 'text-violet-400' },
@@ -973,6 +984,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                 <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
                   <tr>
                     <th className="px-5 py-3.5">Pedido</th>
+                    <th className="px-5 py-3.5">Tipo</th>
                     <th className="px-5 py-3.5">Valor</th>
                     <th className="px-5 py-3.5">Status</th>
                     <th className="px-5 py-3.5">Data</th>
@@ -981,7 +993,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                 <tbody className="divide-y divide-white/[0.05]">
                   {stats.orders.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-5 py-8 text-center text-zinc-500">
+                      <td colSpan={5} className="px-5 py-8 text-center text-zinc-500">
                         Nenhum pedido ainda.
                       </td>
                     </tr>
@@ -989,6 +1001,11 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                     stats.orders.map((o) => (
                       <tr key={o.order_nsu} className="hover:bg-white/[0.02]">
                         <td className="px-5 py-3.5 font-mono text-xs text-zinc-300">{o.order_nsu}</td>
+                        <td className="px-5 py-3.5">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/[0.06] text-zinc-200 border border-white/10">
+                            {orderTypeLabel(o)}
+                          </span>
+                        </td>
                         <td className="px-5 py-3.5 font-bold">{fmtBRL((Number(o.amount_cents) || 0) / 100)}</td>
                         <td className="px-5 py-3.5">
                           <span
@@ -1069,6 +1086,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                     <th className="px-5 py-3.5">ID (IP hash)</th>
                     <th className="px-5 py-3.5">Teste grátis</th>
                     <th className="px-5 py-3.5">Créditos</th>
+                    <th className="px-5 py-3.5">Saldo</th>
                     <th className="px-5 py-3.5">Atualizado</th>
                     <th className="px-5 py-3.5">Ação</th>
                   </tr>
@@ -1076,7 +1094,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                 <tbody className="divide-y divide-white/[0.05]">
                   {stats.quotas.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-5 py-8 text-center text-zinc-500">
+                      <td colSpan={6} className="px-5 py-8 text-center text-zinc-500">
                         Nenhum acesso registrado ainda.
                       </td>
                     </tr>
@@ -1092,6 +1110,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                           )}
                         </td>
                         <td className="px-5 py-3.5 font-bold">{q.paid_credits}</td>
+                        <td className="px-5 py-3.5 font-bold text-emerald-300">{fmtBRL((Number(q.wallet_cents) || 0) / 100)}</td>
                         <td className="px-5 py-3.5 text-zinc-400 text-xs">{fmtDate(q.updated_at)}</td>
                         <td className="px-5 py-3.5">
                           <button

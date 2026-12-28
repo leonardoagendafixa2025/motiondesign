@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 import { getClientIp, sha256, sbFetch, getSupabaseConfig } from './_shared.js';
+import {
+  PRICING_PLANS,
+  MIN_WALLET_CENTS,
+  MAX_WALLET_CENTS,
+} from './_infinitepay.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -12,26 +17,66 @@ export default async function handler(req, res) {
     const rawDevice = req.body?.deviceId;
     const deviceHash = rawDevice ? sha256(String(rawDevice)) : null;
 
-    const orderNsu = `mf_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const rawPlan = String(req.body?.plan || 'single').trim();
+    let orderType = 'credits';
+    let creditsToAdd = 1;
+    let priceCents = 200;
+    let itemLabel = PRICING_PLANS.single.label;
+    let nsuPrefix = 'mf1';
+
+    if (rawPlan === 'wallet') {
+      const requested = Math.round(Number(req.body?.amountCents) || 0);
+      if (requested < MIN_WALLET_CENTS) {
+        return res.status(400).json({ error: 'O depósito mínimo é de R$ 2,00.' });
+      }
+      if (requested > MAX_WALLET_CENTS) {
+        return res.status(400).json({ error: 'O depósito máximo por vez é de R$ 500,00.' });
+      }
+      orderType = 'wallet';
+      creditsToAdd = 0;
+      priceCents = requested;
+      itemLabel = `Recarga de Saldo (R$ ${(requested / 100).toFixed(2).replace('.', ',')}) - MotionFlyer`;
+      nsuPrefix = 'mfw';
+    } else {
+      const selected = PRICING_PLANS[rawPlan] || PRICING_PLANS.single;
+      orderType = selected.orderType;
+      creditsToAdd = selected.credits;
+      priceCents = selected.priceCents;
+      itemLabel = selected.label;
+      nsuPrefix = selected.prefix;
+    }
+
+    const orderNsu = `${nsuPrefix}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const handle = (process.env.INFINITEPAY_HANDLE || 'toyesterday').replace(/^\$/, '');
-    const priceCents = 200; // R$ 2,00
 
     const proto = req.headers['x-forwarded-proto'] || 'https';
     const host = req.headers['x-forwarded-host'] || req.headers.host;
     const origin = `${proto}://${host}`;
 
-    // Salva pedido pendente no Supabase (se configurado)
+    // Salva pedido pendente no Supabase (com fallback se as colunas novas ainda não existirem)
     if (getSupabaseConfig()) {
-      await sbFetch('payment_orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          order_nsu: orderNsu,
-          ip_hash: ipHash,
-          device_hash: deviceHash,
-          amount_cents: priceCents,
-          status: 'pending',
-        }),
-      });
+      const baseRow = {
+        order_nsu: orderNsu,
+        ip_hash: ipHash,
+        device_hash: deviceHash,
+        amount_cents: priceCents,
+        status: 'pending',
+      };
+      try {
+        await sbFetch('payment_orders', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...baseRow,
+            order_type: orderType,
+            credits_to_add: creditsToAdd,
+          }),
+        });
+      } catch {
+        await sbFetch('payment_orders', {
+          method: 'POST',
+          body: JSON.stringify(baseRow),
+        });
+      }
     }
 
     const rawEmail = String(req.body?.email || '').trim().toLowerCase();
@@ -47,7 +92,7 @@ export default async function handler(req, res) {
       handle,
       items: [
         {
-          description: '1 Video Animado - MotionFlyer',
+          description: itemLabel,
           price: priceCents,
           quantity: 1,
         },
@@ -80,7 +125,13 @@ export default async function handler(req, res) {
       });
     }
 
-    return res.status(200).json({ url: payUrl, orderNsu });
+    return res.status(200).json({
+      url: payUrl,
+      orderNsu,
+      orderType,
+      creditsToAdd,
+      amountCents: priceCents,
+    });
   } catch (e) {
     return res.status(500).json({ error: String(e?.message || e) });
   }

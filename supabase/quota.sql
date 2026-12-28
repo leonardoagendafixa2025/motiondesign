@@ -1,4 +1,4 @@
--- Controle de 1 vídeo grátis + créditos pagos (R$ 2,00)
+-- Controle de 1 vídeo grátis + créditos pagos (pacotes) + saldo em carteira (R$)
 -- Execute no SQL Editor do seu Supabase (ocupa menos de 1 KB por usuário)
 
 create table if not exists public.usage_quotas (
@@ -7,6 +7,7 @@ create table if not exists public.usage_quotas (
   device_hash text,
   free_used boolean not null default false,
   paid_credits integer not null default 0,
+  wallet_cents integer not null default 0,
   updated_at timestamptz not null default now()
 );
 
@@ -17,10 +18,17 @@ create table if not exists public.payment_orders (
   ip_hash text not null,
   device_hash text,
   amount_cents integer not null default 200,
+  order_type text not null default 'credits',
+  credits_to_add integer not null default 1,
   status text not null default 'pending',
   created_at timestamptz not null default now(),
   paid_at timestamptz
 );
+
+-- Caso as tabelas já existam, rode estas 3 linhas no SQL Editor:
+-- alter table public.usage_quotas add column if not exists wallet_cents integer not null default 0;
+-- alter table public.payment_orders add column if not exists order_type text not null default 'credits';
+-- alter table public.payment_orders add column if not exists credits_to_add integer not null default 1;
 
 alter table public.usage_quotas enable row level security;
 alter table public.payment_orders enable row level security;

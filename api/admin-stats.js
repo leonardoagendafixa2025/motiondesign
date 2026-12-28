@@ -199,6 +199,10 @@ export default async function handler(req, res) {
         (sum, q) => sum + (Number(q.paid_credits) || 0),
         0
       );
+      const openWalletCents = safeQuotas.reduce(
+        (sum, q) => sum + (Number(q.wallet_cents) || 0),
+        0
+      );
 
       const conversionToSignup =
         freeUsedCount > 0 ? Math.round((safeUsers.length / freeUsedCount) * 100) : 0;
@@ -218,6 +222,7 @@ export default async function handler(req, res) {
           pendingOrdersCount: pendingOrders.length,
           freeUsedCount,
           openCredits,
+          openWalletReais: openWalletCents / 100,
           usersCount: safeUsers.length,
           conversionToSignup,
           conversionToPaid,
@@ -233,6 +238,7 @@ export default async function handler(req, res) {
           ip_short: String(q.ip_hash || '').slice(0, 10),
           free_used: q.free_used,
           paid_credits: q.paid_credits,
+          wallet_cents: Number(q.wallet_cents) || 0,
           updated_at: q.updated_at,
         })),
       });

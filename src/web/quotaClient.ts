@@ -1,6 +1,52 @@
+export const VIDEO_PRICE_CENTS = 200; // R$ 2,00
+
+export type CheckoutPlanId = 'single' | 'pack5' | 'pack10' | 'wallet';
+
+export interface CreditPackage {
+  id: Exclude<CheckoutPlanId, 'wallet'>;
+  title: string;
+  credits: number;
+  priceCents: number;
+  unitLabel: string;
+  badge?: string;
+  discountLabel?: string;
+}
+
+export const CREDIT_PACKAGES: CreditPackage[] = [
+  {
+    id: 'single',
+    title: '1 vídeo',
+    credits: 1,
+    priceCents: 200,
+    unitLabel: 'R$ 2,00 / vídeo',
+  },
+  {
+    id: 'pack5',
+    title: 'Pacote 5 vídeos',
+    credits: 5,
+    priceCents: 800,
+    unitLabel: 'R$ 1,60 / vídeo',
+    badge: 'Mais escolhido',
+    discountLabel: '-20%',
+  },
+  {
+    id: 'pack10',
+    title: 'Pacote 10 vídeos',
+    credits: 10,
+    priceCents: 1500,
+    unitLabel: 'R$ 1,50 / vídeo',
+    badge: 'Melhor valor',
+    discountLabel: '-25%',
+  },
+];
+
+export const formatBRL = (cents: number): string =>
+  `R$ ${(Math.max(0, Number(cents) || 0) / 100).toFixed(2).replace('.', ',')}`;
+
 export interface QuotaState {
   freeAvailable: boolean;
   paidCredits: number;
+  walletCents?: number;
   canExport: boolean;
   configured?: boolean;
 }
@@ -126,7 +172,9 @@ export async function consumeQuota(): Promise<{ ok: boolean; state: QuotaState }
   }
 }
 
-export async function createInfinitePayCheckout(customer?: {
+export async function createInfinitePayCheckout(options?: {
+  plan?: CheckoutPlanId;
+  amountCents?: number;
   email?: string;
   phone?: string | null;
 }): Promise<string> {
@@ -136,8 +184,10 @@ export async function createInfinitePayCheckout(customer?: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       deviceId,
-      email: customer?.email,
-      phone: customer?.phone || undefined,
+      plan: options?.plan || 'single',
+      amountCents: options?.amountCents,
+      email: options?.email,
+      phone: options?.phone || undefined,
     }),
   });
   const data = await res.json();
