@@ -1,3 +1,4 @@
+import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { computeTimeline, getLayersByRole } from '../timeline';
 import { getPreset } from '../presets';
 import type { FlyerConfig, FlyerLayer } from '../types';
@@ -5,7 +6,6 @@ import type { FlyerConfig, FlyerLayer } from '../types';
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOutCubic = (t: number) =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 const loadImage = (src: string): Promise<HTMLImageElement> =>
@@ -17,16 +17,13 @@ const loadImage = (src: string): Promise<HTMLImageElement> =>
     img.src = src;
   });
 
-/**
- * Curva de mola aproximada: 0% -> 110% -> 100%
- */
 const springOvershoot = (t: number): number => {
   if (t <= 0) return 0;
   if (t >= 1) return 1;
   return 1 - Math.exp(-6.5 * t) * Math.cos(t * Math.PI * 2.1);
 };
 
-const drawContain = (
+const drawCover = (
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
   boxX: number,
@@ -34,7 +31,6 @@ const drawContain = (
   boxW: number,
   boxH: number
 ) => {
-  // Preenche 100% da tela (cover) sem faixas nem blur
   const ir = img.width / Math.max(1, img.height);
   const br = boxW / Math.max(1, boxH);
   let dw = boxW;
@@ -49,25 +45,23 @@ const drawContain = (
   ctx.drawImage(img, dx, dy, dw, dh);
 };
 
-const drawCover = (
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  cw: number,
-  ch: number,
-  scale = 1
-) => {
-  const ir = img.width / Math.max(1, img.height);
-  const cr = cw / Math.max(1, ch);
-  let dw = cw;
-  let dh = ch;
-  if (ir > cr) {
-    dw = ch * ir;
-  } else {
-    dh = cw / ir;
+const getBeatPulse = (
+  frame: number,
+  fps: number,
+  beatTimesSec: number[] | undefined,
+  activeFactor: number
+): number => {
+  if (!beatTimesSec || beatTimesSec.length === 0 || activeFactor <= 0.01) return 0;
+  const t = frame / fps;
+  let maxPulse = 0;
+  for (const beat of beatTimesSec) {
+    const dt = t - beat;
+    if (dt >= 0 && dt < 0.22) {
+      const p = Math.exp(-dt * 16);
+      if (p > maxPulse) maxPulse = p;
+    }
   }
-  dw *= scale;
-  dh *= scale;
-  ctx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+  return maxPulse * activeFactor;
 };
 
 export interface BrowserRenderResult {
@@ -76,8 +70,9 @@ export interface BrowserRenderResult {
 }
 
 /**
- * Gera o vídeo vertical 1080x1920 diretamente no navegador usando Canvas + MediaRecorder.
- * Zero servidor, zero custo e funciona 100% online na Vercel.
+ * Fase 3: Renderização offline FRAME-A-FRAME em MP4 universal (H.264 / avc1)
+ * via WebCodecs + mp4-muxer — compatível com iPhone, WhatsApp, Instagram Reels e TikTok!
+ * Cai automaticamente para MediaRecorder caso o navegador não suporte WebCodecs.
  */
 export const renderVideoInBrowser = async (
   rawConfig: FlyerConfig,
@@ -101,111 +96,67 @@ export const renderVideoInBrowser = async (
   const preset = getPreset(config.preset);
   const totalFrames = timeline.totalFrames;
 
-  // Carrega imagens
   onProgress?.(2);
   const origImg = await loadImage(config.originalSrc);
   const layerImgs = new Map<string, HTMLImageElement>();
-  for (let i = 0; i < visibleLayers.length; i++) {
-    const l = visibleLayers[i];
-    const im = await loadImage(l.src);
-    layerImgs.set(l.id, im);
+  for (const l of visibleLayers) {
+    layerImgs.set(l.id, await loadImage(l.src));
   }
-
-  // Preenche 100% da tela (sem barras nem blur)
-  const boxX = 0;
-  const boxY = 0;
-  const boxW = W;
-  const boxH = H;
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
 
-  const stream = canvas.captureStream(fps);
-
-  // Áudio opcional mixado no vídeo
-  let audioCtx: AudioContext | null = null;
-  let audioSource: AudioBufferSourceNode | null = null;
-  if (config.audio.src) {
-    try {
-      const resp = await fetch(config.audio.src);
-      const ab = await resp.arrayBuffer();
-      audioCtx = new AudioContext();
-      const decoded = await audioCtx.decodeAudioData(ab);
-      const dest = audioCtx.createMediaStreamDestination();
-      const gain = audioCtx.createGain();
-      const baseVol = config.audio.volume ?? 0.85;
-      gain.gain.setValueAtTime(baseVol, audioCtx.currentTime);
-      const fadeStart = Math.max(0, durationSec - (config.audio.fadeOutSec ?? 1.2));
-      gain.gain.setValueAtTime(baseVol, audioCtx.currentTime + fadeStart);
-      gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + durationSec);
-
-      audioSource = audioCtx.createBufferSource();
-      audioSource.buffer = decoded;
-      audioSource.connect(gain);
-      gain.connect(dest);
-      const audioTrack = dest.stream.getAudioTracks()[0];
-      if (audioTrack) stream.addTrack(audioTrack);
-    } catch {
-      // Segue sem áudio caso falhe decodificação
-    }
-  }
-
-  const mimeCandidates = [
-    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-    'video/mp4',
-    'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=vp8,opus',
-    'video/webm',
-  ];
-  const mimeType =
-    mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
-  const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: 6_000_000,
-  });
-
-  const chunks: BlobPart[] = [];
-  recorder.ondataavailable = (e) => {
-    if (e.data && e.data.size > 0) chunks.push(e.data);
-  };
-
-  const donePromise = new Promise<Blob>((resolve) => {
-    recorder.onstop = () => {
-      resolve(new Blob(chunks, { type: mimeType }));
-    };
-  });
-
-  const orderedRoles: Array<{ role: FlyerLayer['role']; items: FlyerLayer[] }> = [
-    { role: 'background', items: getLayersByRole(visibleLayers, 'background') },
-    { role: 'ornament', items: getLayersByRole(visibleLayers, 'ornament') },
-    { role: 'title', items: getLayersByRole(visibleLayers, 'title') },
-    { role: 'hero', items: getLayersByRole(visibleLayers, 'hero') },
-    { role: 'info', items: getLayersByRole(visibleLayers, 'info') },
-  ];
-
-  // Mantém ordem exata de zIndex definida no painel
   const sortedLayers = [...visibleLayers].sort(
     (a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)
   );
   const roleIndexMap = new Map<string, number>();
-  orderedRoles.forEach(({ items }) => {
-    items.forEach((it, idx) => roleIndexMap.set(it.id, idx));
-  });
+  const roles: FlyerLayer['role'][] = ['background', 'ornament', 'title', 'hero', 'info'];
+  for (const r of roles) {
+    getLayersByRole(visibleLayers, r).forEach((it, idx) => roleIndexMap.set(it.id, idx));
+  }
 
   const drawFrame = (frame: number) => {
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
 
-    // Área recortada preenchendo 100% da tela
+    const activeFactor = clamp01(
+      1 -
+        (frame - Math.max(0, timeline.assemble.startFrame - 8)) /
+          Math.max(1, timeline.holdOriginal.startFrame - (timeline.assemble.startFrame - 8))
+    );
+
+    const beatPulse = getBeatPulse(frame, fps, config.audio.beatTimesSec, activeFactor);
+    const beatScale = 1 + beatPulse * preset.beatPulseScale;
+    const beatGlow = beatPulse * preset.beatPulseGlow;
+
+    const titleImpactFrame = timeline.title.startFrame + 6;
+    const dtTitle = frame - titleImpactFrame;
+    const shakeAmp =
+      !timeline.useBlocksMode &&
+      timeline.hasRole.title &&
+      preset.shakeAmp > 0 &&
+      dtTitle >= 0 &&
+      dtTitle <= 14
+        ? Math.exp(-dtTitle * 0.28) * preset.shakeAmp
+        : 0;
+    const shakeX = shakeAmp ? Math.sin(dtTitle * 2.9) * shakeAmp : 0;
+    const shakeY = shakeAmp ? Math.cos(dtTitle * 3.4) * shakeAmp * 0.7 : 0;
+    const punchScale =
+      !timeline.useBlocksMode &&
+      timeline.hasRole.title &&
+      preset.punchScale > 1 &&
+      dtTitle >= -2 &&
+      dtTitle <= 18
+        ? 1 + (preset.punchScale - 1) * (1 - clamp01(Math.abs(dtTitle - 4) / 14))
+        : 1;
+
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(boxX, boxY, boxW, boxH);
-    ctx.clip();
+    ctx.translate(W / 2 + shakeX, H / 2 + shakeY);
+    ctx.scale(punchScale * beatScale, punchScale * beatScale);
+    ctx.translate(-W / 2, -H / 2);
 
     if (timeline.useBlocksMode) {
       const blocks = [
@@ -215,7 +166,7 @@ export const renderVideoInBrowser = async (
       ];
       ctx.save();
       ctx.globalAlpha = 0.12;
-      drawContain(ctx, origImg, boxX, boxY, boxW, boxH);
+      drawCover(ctx, origImg, 0, 0, W, H);
       ctx.restore();
 
       for (const b of blocks) {
@@ -225,13 +176,11 @@ export const renderVideoInBrowser = async (
         if (p <= 0) continue;
         ctx.save();
         ctx.globalAlpha = clamp01(p / 0.7);
-        const clipY = boxY + boxH * b.top;
-        const clipH = boxH * (1 - b.top - b.bottom);
         ctx.beginPath();
-        ctx.rect(boxX, clipY, boxW, clipH);
+        ctx.rect(0, H * b.top, W, H * (1 - b.top - b.bottom));
         ctx.clip();
         ctx.translate(0, (1 - p) * b.dy);
-        drawContain(ctx, origImg, boxX, boxY, boxW, boxH);
+        drawCover(ctx, origImg, 0, 0, W, H);
         ctx.restore();
       }
     } else {
@@ -241,40 +190,31 @@ export const renderVideoInBrowser = async (
         const idxInRole = roleIndexMap.get(layer.id) ?? 0;
 
         ctx.save();
-        const cx = boxX + boxW / 2;
-        const cy = boxY + boxH / 2;
+        const cx = W / 2;
+        const cy = H / 2;
 
         if (layer.role === 'background') {
           const p = easeOutCubic(clamp01(frame / Math.max(1, totalFrames)));
-          const s = 1.15 - 0.15 * p;
-          const op = easeOutCubic(clamp01(frame / Math.max(1, fps * 0.4)));
-          ctx.globalAlpha = op;
+          const s = preset.bgZoomFrom - (preset.bgZoomFrom - 1) * p;
+          ctx.globalAlpha = easeOutCubic(clamp01(frame / Math.max(1, fps * 0.35)));
           ctx.translate(cx, cy);
           ctx.scale(s, s);
           ctx.translate(-cx, -cy);
-          drawContain(ctx, img, boxX, boxY, boxW, boxH);
+          drawCover(ctx, img, 0, 0, W, H);
         } else if (layer.role === 'ornament') {
-          const start = timeline.ornaments.startFrame + Math.round(idxInRole * 0.12 * fps);
+          const start = timeline.ornaments.startFrame + Math.round(idxInRole * 0.14 * fps);
           const p = easeOutCubic(clamp01((frame - start) / Math.max(1, fps * 0.6)));
           if (p <= 0) {
             ctx.restore();
             continue;
           }
           const ox =
-            layer.enterFrom === 'left'
-              ? -160
-              : layer.enterFrom === 'right'
-              ? 160
-              : 0;
+            layer.enterFrom === 'left' ? -180 : layer.enterFrom === 'right' ? 180 : 0;
           const oy =
-            layer.enterFrom === 'top'
-              ? -160
-              : layer.enterFrom === 'bottom'
-              ? 160
-              : 0;
+            layer.enterFrom === 'top' ? -180 : layer.enterFrom === 'bottom' ? 180 : 0;
           ctx.globalAlpha = p;
           ctx.translate((1 - p) * ox, (1 - p) * oy);
-          drawContain(ctx, img, boxX, boxY, boxW, boxH);
+          drawCover(ctx, img, 0, 0, W, H);
         } else if (layer.role === 'hero') {
           const start =
             timeline.hero.startFrame +
@@ -286,17 +226,13 @@ export const renderVideoInBrowser = async (
             continue;
           }
           const sideOffset =
-            layer.enterFrom === 'left'
-              ? -75
-              : layer.enterFrom === 'right'
-              ? 75
-              : 0;
+            layer.enterFrom === 'left' ? -75 : layer.enterFrom === 'right' ? 75 : 0;
           const s = preset.heroScaleFrom + (1 - preset.heroScaleFrom) * p;
           ctx.globalAlpha = clamp01(p * 1.25);
           ctx.translate(cx + (1 - p) * sideOffset, cy + (1 - p) * 90);
           ctx.scale(s, s);
           ctx.translate(-cx, -cy);
-          drawContain(ctx, img, boxX, boxY, boxW, boxH);
+          drawCover(ctx, img, 0, 0, W, H);
         } else if (layer.role === 'title') {
           const start = timeline.title.startFrame;
           const local = (frame - start) / Math.max(1, fps * 0.75);
@@ -304,12 +240,12 @@ export const renderVideoInBrowser = async (
             ctx.restore();
             continue;
           }
-          const s = Math.min(1.12, springOvershoot(clamp01(local)));
+          const s = Math.min(preset.id === 'luxury' ? 1.05 : 1.13, springOvershoot(clamp01(local)));
           ctx.globalAlpha = clamp01(local * 4);
           ctx.translate(cx, cy);
           ctx.scale(s, s);
           ctx.translate(-cx, -cy);
-          drawContain(ctx, img, boxX, boxY, boxW, boxH);
+          drawCover(ctx, img, 0, 0, W, H);
         } else {
           const start =
             timeline.info.startFrame +
@@ -319,17 +255,45 @@ export const renderVideoInBrowser = async (
             ctx.restore();
             continue;
           }
+          const side =
+            preset.id === 'clean' ? 0 : idxInRole % 2 === 0 ? -14 : 14;
           ctx.globalAlpha = clamp01(p * 1.15);
-          ctx.translate(0, (1 - p) * 40);
-          drawContain(ctx, img, boxX, boxY, boxW, boxH);
+          ctx.translate((1 - p) * side, (1 - p) * 40);
+          drawCover(ctx, img, 0, 0, W, H);
         }
 
         ctx.restore();
       }
     }
-    ctx.restore();
 
-    // Vinheta cinematográfica do preset
+    // Pulso de luz na batida
+    if (beatGlow > 0.005) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = beatGlow;
+      const g = ctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, W * 0.75);
+      g.addColorStop(0, 'rgba(255,220,175,0.6)');
+      g.addColorStop(1, 'rgba(255,110,60,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Flash quente no impacto do título
+    if (preset.titleFlash > 0 && dtTitle >= 0 && dtTitle <= 14) {
+      const fOp =
+        dtTitle <= 3
+          ? (dtTitle / 3) * preset.titleFlash
+          : preset.titleFlash * (1 - (dtTitle - 3) / 11);
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = Math.max(0, fOp);
+      ctx.fillStyle = 'rgba(255,205,140,0.85)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // Vinheta cinematográfica
     if (preset.vignette > 0) {
       const vg = ctx.createRadialGradient(
         W / 2,
@@ -345,6 +309,8 @@ export const renderVideoInBrowser = async (
       ctx.fillRect(0, 0, W, H);
     }
 
+    ctx.restore();
+
     // Crossfade suave para original.png parado no final
     const holdOpacity = easeInOutCubic(
       clamp01(
@@ -355,17 +321,178 @@ export const renderVideoInBrowser = async (
     if (holdOpacity > 0) {
       ctx.save();
       ctx.globalAlpha = holdOpacity;
-      drawContain(ctx, origImg, boxX, boxY, boxW, boxH);
+      drawCover(ctx, origImg, 0, 0, W, H);
       ctx.restore();
     }
   };
 
-  // Inicia gravação em tempo real (com duração exata <= 12 s!)
-  recorder.start();
-  if (audioSource && audioCtx) {
-    audioSource.start(audioCtx.currentTime, config.audio.startFromSec ?? 0, durationSec);
+  const safeName =
+    config.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') ||
+    'flyer-animado';
+
+  // Tenta MP4 universal via WebCodecs + mp4-muxer (ZERO perda de quadros, abre em iPhone/WhatsApp!)
+  const hasWebCodecs =
+    typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+
+  if (hasWebCodecs) {
+    try {
+      const target = new ArrayBufferTarget();
+      const canAudio =
+        Boolean(config.audio.src) && typeof AudioEncoder !== 'undefined';
+      let audioBuffer: AudioBuffer | null = null;
+      let sampleRate = 48000;
+      let numChannels = 2;
+
+      if (canAudio && config.audio.src) {
+        try {
+          const resp = await fetch(config.audio.src);
+          const ab = await resp.arrayBuffer();
+          const tmpCtx = new AudioContext();
+          audioBuffer = await tmpCtx.decodeAudioData(ab);
+          sampleRate = audioBuffer.sampleRate;
+          numChannels = Math.min(2, audioBuffer.numberOfChannels);
+          await tmpCtx.close();
+        } catch {
+          audioBuffer = null;
+        }
+      }
+
+      const muxer = new Muxer({
+        target,
+        video: {
+          codec: 'avc',
+          width: W,
+          height: H,
+        },
+        audio: audioBuffer
+          ? {
+              codec: 'aac',
+              sampleRate,
+              numberOfChannels: numChannels,
+            }
+          : undefined,
+        fastStart: 'in-memory',
+      });
+
+      const videoEncoder = new VideoEncoder({
+        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+        error: () => {},
+      });
+
+      videoEncoder.configure({
+        codec: 'avc1.42002a',
+        width: W,
+        height: H,
+        bitrate: 6_000_000,
+        framerate: fps,
+      });
+
+      // Codifica quadros de vídeo frame a frame (zero travamento!)
+      for (let f = 0; f < totalFrames; f++) {
+        drawFrame(f);
+        const vf = new VideoFrame(canvas, {
+          timestamp: Math.round((f * 1_000_000) / fps),
+          duration: Math.round(1_000_000 / fps),
+        });
+        videoEncoder.encode(vf, { keyFrame: f % 60 === 0 });
+        vf.close();
+
+        if (f % 4 === 0) {
+          onProgress?.(Math.min(88, Math.round((f / totalFrames) * 88)));
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+      await videoEncoder.flush();
+      videoEncoder.close();
+
+      // Codifica trilha AAC opcional
+      if (audioBuffer) {
+        onProgress?.(92);
+        const audioEncoder = new AudioEncoder({
+          output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+          error: () => {},
+        });
+        audioEncoder.configure({
+          codec: 'mp4a.40.2',
+          sampleRate,
+          numberOfChannels: numChannels,
+          bitrate: 128_000,
+        });
+
+        const totalSamples = Math.min(
+          audioBuffer.length,
+          Math.floor(durationSec * sampleRate)
+        );
+        const chunkSize = 1024;
+        const baseVol = config.audio.volume ?? 0.85;
+        const fadeStartSample = Math.max(
+          0,
+          Math.floor((durationSec - (config.audio.fadeOutSec ?? 1.2)) * sampleRate)
+        );
+
+        for (let offset = 0; offset < totalSamples; offset += chunkSize) {
+          const len = Math.min(chunkSize, totalSamples - offset);
+          const planar = new Float32Array(len * numChannels);
+          for (let ch = 0; ch < numChannels; ch++) {
+            const srcCh = audioBuffer.getChannelData(ch);
+            for (let i = 0; i < len; i++) {
+              const sIdx = offset + i;
+              let vol = baseVol;
+              if (sIdx > fadeStartSample) {
+                vol =
+                  baseVol *
+                  Math.max(0, 1 - (sIdx - fadeStartSample) / Math.max(1, totalSamples - fadeStartSample));
+              }
+              planar[ch * len + i] = (srcCh[sIdx] || 0) * vol;
+            }
+          }
+          const ad = new AudioData({
+            format: 'f32-planar',
+            sampleRate,
+            numberOfFrames: len,
+            numberOfChannels: numChannels,
+            timestamp: Math.round((offset * 1_000_000) / sampleRate),
+            data: planar,
+          });
+          audioEncoder.encode(ad);
+          ad.close();
+        }
+        await audioEncoder.flush();
+        audioEncoder.close();
+      }
+
+      muxer.finalize();
+      onProgress?.(100);
+      const blob = new Blob([target.buffer], { type: 'video/mp4' });
+      return { blob, filename: `${safeName}.mp4` };
+    } catch {
+      // Fallback abaixo se o hardware/codec não suportar WebCodecs
+    }
   }
 
+  // Fallback MediaRecorder (navegadores mais antigos)
+  const stream = canvas.captureStream(fps);
+  const mimeCandidates = [
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm',
+  ];
+  const mimeType =
+    mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+  const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: 6_000_000,
+  });
+  const chunks: BlobPart[] = [];
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) chunks.push(e.data);
+  };
+  const donePromise = new Promise<Blob>((resolve) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+  });
+
+  recorder.start();
   const startMs = performance.now();
   await new Promise<void>((resolve) => {
     const tick = () => {
@@ -382,27 +509,8 @@ export const renderVideoInBrowser = async (
     };
     tick();
   });
-
   recorder.stop();
-  if (audioSource) {
-    try {
-      audioSource.stop();
-    } catch {
-      // ignore
-    }
-  }
-  if (audioCtx) {
-    try {
-      await audioCtx.close();
-    } catch {
-      // ignore
-    }
-  }
-
   const blob = await donePromise;
   onProgress?.(100);
-  const safeName =
-    config.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') ||
-    'flyer-animado';
   return { blob, filename: `${safeName}.${ext}` };
 };
