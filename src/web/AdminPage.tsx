@@ -125,6 +125,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     url: string;
     filename: string;
   } | null>(null);
+  const [paymentSuccessMsg, setPaymentSuccessMsg] = useState<string | null>(null);
 
   const [quota, setQuota] = useState<QuotaState>({
     freeAvailable: true,
@@ -346,6 +347,56 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       .then((d) => setServerReady(Boolean(d?.ok)))
       .catch(() => setServerReady(false));
     fetchQuota().then(setQuota);
+
+    // Ao voltar do checkout da InfinitePay, lê parâmetros tanto de ?search quanto de #/admin?query
+    const hashQuery = window.location.hash.includes('?')
+      ? window.location.hash.split('?')[1]
+      : '';
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(hashQuery);
+    const getParam = (k: string) => hashParams.get(k) || searchParams.get(k);
+    const pagamento = getParam('pagamento');
+    const orderNsu = getParam('order') || getParam('order_nsu');
+    const transactionNsu = getParam('transaction_nsu');
+    const slug = getParam('slug') || getParam('invoice_slug');
+
+    if (pagamento === 'ok' || (orderNsu && transactionNsu && slug)) {
+      if (orderNsu && transactionNsu && slug) {
+        setBusyMessage('Confirmando seu pagamento na InfinitePay...');
+        fetch('/api/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderNsu, transactionNsu, slug }),
+        })
+          .then(async (r) => {
+            const ct = r.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) return null;
+            return r.json();
+          })
+          .then((data) => {
+            if (data?.ok && data?.state) {
+              setQuota(data.state);
+              setPaymentSuccessMsg('Pagamento aprovado! +1 crédito liberado — já pode gerar e baixar seu vídeo.');
+              setPayModalOpen(false);
+            } else {
+              fetchQuota().then(setQuota);
+            }
+          })
+          .catch(() => fetchQuota().then(setQuota))
+          .finally(() => {
+            setBusyMessage(null);
+            window.history.replaceState(null, '', '/#/admin');
+          });
+      } else {
+        fetchQuota().then((q) => {
+          setQuota(q);
+          if (q.paidCredits > 0) {
+            setPaymentSuccessMsg('Pagamento aprovado! Seu crédito já está liberado.');
+          }
+        });
+        window.history.replaceState(null, '', '/#/admin');
+      }
+    }
   }, []);
 
   const handleLoadExample = useCallback(() => {
@@ -670,8 +721,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       </header>
 
       {/* Avisos */}
-      {(busyMessage || errorMsg || downloadItem) && (
+      {(busyMessage || errorMsg || paymentSuccessMsg || downloadItem) && (
         <div className="relative z-20 max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-4 space-y-2">
+          {paymentSuccessMsg && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 text-sm font-semibold">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                <span>{paymentSuccessMsg}</span>
+              </div>
+              <button
+                onClick={() => setPaymentSuccessMsg(null)}
+                className="text-xs font-bold underline shrink-0"
+              >
+                Fechar
+              </button>
+            </div>
+          )}
           {busyMessage && (
             <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white/[0.06] border border-orange-500/30 text-orange-200 text-sm font-medium">
               <Loader2 className="w-4 h-4 animate-spin text-orange-400 shrink-0" />

@@ -1,5 +1,5 @@
-import { sbFetch, getSupabaseConfig } from './_shared.js';
-import { sendTelegramAlert } from './_telegram.js';
+import { getSupabaseConfig } from './_shared.js';
+import { creditPaidOrder, verifyInfinitePayOrder } from './_infinitepay.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -13,54 +13,36 @@ export default async function handler(req, res) {
   try {
     const body = req.body || {};
     const orderNsu = body.order_nsu || body.orderNsu;
-    const paidAmount = Number(body.paid_amount ?? body.amount ?? 0);
-    const isPaid =
-      body.status === 'paid' ||
-      body.status === 'approved' ||
-      body.success === true ||
-      paidAmount >= 200;
+    const transactionNsu = body.transaction_nsu || body.transactionNsu;
+    const slug = body.invoice_slug || body.slug;
 
-    if (!orderNsu || !isPaid) {
-      return res.status(200).json({ ok: true, ignored: true });
+    if (!orderNsu || !transactionNsu || !slug) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Webhook sem order_nsu, transaction_nsu ou slug para validação.',
+      });
     }
 
-    const orders = await sbFetch(`payment_orders?order_nsu=eq.${encodeURIComponent(orderNsu)}&select=*`);
-    const order = Array.isArray(orders) ? orders[0] : null;
-    if (!order || order.status === 'paid') {
-      return res.status(200).json({ ok: true, alreadyProcessed: true });
+    // Validação obrigatória direto na InfinitePay (bloqueia webhooks falsos)
+    const check = await verifyInfinitePayOrder({ orderNsu, transactionNsu, slug });
+    if (!check.paid) {
+      return res.status(200).json({
+        ok: true,
+        ignored: true,
+        reason: check.reason || 'Pagamento ainda não confirmado pela InfinitePay.',
+      });
     }
 
-    // Marca pedido como pago
-    await sbFetch(`payment_orders?order_nsu=eq.${encodeURIComponent(orderNsu)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        status: 'paid',
-        paid_at: new Date().toISOString(),
-      }),
+    const result = await creditPaidOrder(orderNsu, check.paidAmount);
+    if (!result.ok) {
+      return res.status(400).json({ ok: false, error: result.reason });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      credited: !result.alreadyProcessed,
+      alreadyProcessed: Boolean(result.alreadyProcessed),
     });
-
-    // Libera +1 crédito para o mesmo IP / dispositivo
-    const existing = await sbFetch(`usage_quotas?ip_hash=eq.${order.ip_hash}&select=*`);
-    const current = Array.isArray(existing) ? existing[0] : null;
-    const nextCredits = (Number(current?.paid_credits) || 0) + 1;
-
-    await sbFetch('usage_quotas?on_conflict=ip_hash', {
-      method: 'POST',
-      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-      body: JSON.stringify({
-        ip_hash: order.ip_hash,
-        device_hash: order.device_hash,
-        free_used: true,
-        paid_credits: nextCredits,
-        updated_at: new Date().toISOString(),
-      }),
-    });
-
-    await sendTelegramAlert(
-      `💰 <b>NOVA VENDA APROVADA!</b>\nValor: <b>R$ ${((Number(order.amount_cents) || 200) / 100).toFixed(2).replace('.', ',')}</b>\nPedido: <code>${orderNsu}</code>\nCréditos liberados: +1`
-    );
-
-    return res.status(200).json({ ok: true, credited: true });
   } catch (e) {
     return res.status(500).json({ error: String(e?.message || e) });
   }
