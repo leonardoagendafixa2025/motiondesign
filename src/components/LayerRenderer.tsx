@@ -153,6 +153,51 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   const localFrame = frame - startFrame;
   const maxOpacity = layer.opacity ?? 1;
 
+  // Efeito individual customizado escolhido pelo usuário no painel!
+  if (layer.enterEffect && layer.enterEffect !== 'auto') {
+    const spr = spring({
+      frame: Math.max(0, localFrame),
+      fps,
+      config:
+        layer.enterEffect === 'spring'
+          ? { damping: 9, stiffness: 160, mass: 0.8 }
+          : { damping: 16, stiffness: 135, mass: 0.85 },
+    });
+    const op = interpolate(localFrame, [0, 10], [0, maxOpacity], {
+      easing: Easing.out(Easing.cubic),
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    let tx = 0;
+    let ty = 0;
+    let sc = 1;
+    if (layer.enterEffect === 'slideUp') ty = interpolate(spr, [0, 1], [85, 0]);
+    if (layer.enterEffect === 'slideLeft') tx = interpolate(spr, [0, 1], [-120, 0]);
+    if (layer.enterEffect === 'slideRight') tx = interpolate(spr, [0, 1], [120, 0]);
+    if (layer.enterEffect === 'zoom') sc = localFrame < 0 ? 0 : interpolate(spr, [0, 1], [0.4, 1]);
+    if (layer.enterEffect === 'spring') sc = localFrame < 0 ? 0 : Math.min(1.13, spr);
+    const bl =
+      layer.enterEffect === 'fade'
+        ? 0
+        : interpolate(localFrame, [0, 10], [8, 0], {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          });
+
+    return (
+      <div
+        style={{
+          ...boxStyle,
+          opacity: op,
+          filter: bl > 0.2 ? `blur(${bl}px)` : undefined,
+          transform: `translate3d(${tx}px, ${ty}px, 0) scale(${sc})`,
+        }}
+      >
+        <Img src={resolveAssetSrc(layer.src)} style={imgStyle} />
+      </div>
+    );
+  }
+
   // 2. ENFEITES (holofotes, ringue, fumaça): entram pelas bordas com mola + pulso de luz
   if (layer.role === 'ornament') {
     const vec = getEnterVector(layer.enterFrom, indexInRole);

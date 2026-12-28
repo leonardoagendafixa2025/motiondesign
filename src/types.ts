@@ -2,6 +2,26 @@ export type LayerRole = 'background' | 'ornament' | 'hero' | 'title' | 'info';
 
 export type AnimationPreset = 'impact' | 'beat' | 'luxury' | 'clean';
 
+export type OverlayEffect =
+  | 'none'
+  | 'embers'
+  | 'smoke'
+  | 'lights'
+  | 'gold'
+  | 'confetti'
+  | 'neon';
+
+export type CameraMode = 'auto' | 'zoom' | 'eagle' | 'shake' | 'static';
+
+export type EnterAnimation =
+  | 'auto'
+  | 'spring'
+  | 'slideUp'
+  | 'slideLeft'
+  | 'slideRight'
+  | 'zoom'
+  | 'fade';
+
 export type EnterDirection = 'left' | 'right' | 'top' | 'bottom' | 'auto';
 
 export interface FlyerLayer {
@@ -31,6 +51,8 @@ export interface FlyerLayer {
   visible?: boolean;
   /** Aviso opcional quando o extrator detecta possível marca d'água */
   isWatermarkHint?: boolean;
+  /** Efeito de entrada individual da camada */
+  enterEffect?: EnterAnimation;
 }
 
 export interface TimelinePercentages {
@@ -82,6 +104,10 @@ export interface FlyerConfig {
   preset?: AnimationPreset;
   /** Enquadramento: 'cover' preenche tudo; 'contain' mostra o flyer inteiro sem cortar (fundo escuro limpo, sem blur) */
   fitMode?: 'cover' | 'contain';
+  /** Overlay visual pronto em 1 clique */
+  overlay?: OverlayEffect;
+  /** Movimento de câmera pronto em 1 clique */
+  cameraMode?: CameraMode;
   /** Lista de camadas em PNG exportadas do flyer */
   layers: FlyerLayer[];
   /** Porcentagens padrão da linha do tempo (0 a 100) */

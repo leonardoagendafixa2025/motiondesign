@@ -195,13 +195,41 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
 
   const fitMode = config.fitMode || 'cover';
 
+  // Movimentos de câmera em 1 clique (Auto, Zoom, Eagle/Balanço, Shake, Fixa)
+  const camMode = config.cameraMode || 'auto';
+  const tSec = frame / fps;
+  const eagleX =
+    camMode === 'eagle' ? Math.sin(tSec * 1.15) * 14 * activeFactor : 0;
+  const eagleY =
+    camMode === 'eagle' ? Math.cos(tSec * 0.9) * 10 * activeFactor : 0;
+  const eagleRot =
+    camMode === 'eagle' ? Math.sin(tSec * 0.75) * 1.1 * activeFactor : 0;
+  const continuousZoom =
+    camMode === 'zoom'
+      ? interpolate(frame, [0, timeline.holdOriginal.startFrame], [1.0, 1.055], {
+          easing: Easing.out(Easing.cubic),
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : camMode === 'eagle'
+      ? 1.035 * activeFactor + (1 - activeFactor)
+      : 1.0;
+  const shakeModeAmp =
+    camMode === 'shake' ? (4 + beatPulse * 7) * activeFactor : 0;
+  const extraShakeX = shakeModeAmp ? Math.sin(frame * 2.1) * shakeModeAmp : 0;
+  const extraShakeY = shakeModeAmp ? Math.cos(frame * 2.6) * shakeModeAmp * 0.7 : 0;
+
   const sceneContent = (
     <AbsoluteFill
       style={{
         alignItems: 'center',
         justifyContent: 'center',
-        transform: `translate3d(${shakeX}px, ${shakeY}px, 0) scale(${
-          assemblyScale * punchScale * beatScale
+        transform: `translate3d(${shakeX + eagleX + extraShakeX}px, ${
+          shakeY + eagleY + extraShakeY
+        }px, 0) rotate(${eagleRot}deg) scale(${
+          camMode === 'static'
+            ? 1
+            : assemblyScale * punchScale * beatScale * continuousZoom
         })`,
       }}
     >
@@ -303,9 +331,10 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
           </>
         )}
 
-        {/* Acabamento de estúdio (vinheta, partículas, grão, pulso de luz) */}
+        {/* Acabamento de estúdio e overlays em 1 clique */}
         <StudioEffects
           preset={preset}
+          overlay={config.overlay}
           assembleStartFrame={timeline.assemble.startFrame}
           beatGlowIntensity={beatGlow}
         />

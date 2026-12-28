@@ -26,7 +26,16 @@ import {
 } from 'lucide-react';
 import { FlyerComposition } from '../FlyerComposition';
 import { ANIMATION_PRESETS } from '../presets';
-import type { AnimationPreset, EnterDirection, FlyerConfig, FlyerLayer, LayerRole } from '../types';
+import type {
+  AnimationPreset,
+  CameraMode,
+  EnterAnimation,
+  EnterDirection,
+  FlyerConfig,
+  FlyerLayer,
+  LayerRole,
+  OverlayEffect,
+} from '../types';
 import { parsePsdInBrowser } from './browserPsd';
 import { renderVideoInBrowser } from './browserRender';
 import { MUSIC_GALLERY, type MusicTrack } from './musicGallery';
@@ -69,6 +78,34 @@ const ENTER_OPTIONS: Array<{ value: EnterDirection; label: string }> = [
   { value: 'bottom', label: 'De baixo' },
   { value: 'left', label: 'Da esquerda' },
   { value: 'right', label: 'Da direita' },
+];
+
+const OVERLAY_OPTIONS: Array<{ value: OverlayEffect; label: string }> = [
+  { value: 'none', label: 'Nenhum' },
+  { value: 'embers', label: 'Brasas' },
+  { value: 'smoke', label: 'Fumaça' },
+  { value: 'lights', label: 'Luzes' },
+  { value: 'gold', label: 'Dourado' },
+  { value: 'confetti', label: 'Confete' },
+  { value: 'neon', label: 'Neon' },
+];
+
+const CAMERA_OPTIONS: Array<{ value: CameraMode; label: string }> = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'zoom', label: 'Zoom' },
+  { value: 'eagle', label: 'Eagle' },
+  { value: 'shake', label: 'Shake' },
+  { value: 'static', label: 'Fixa' },
+];
+
+const EFFECT_OPTIONS: Array<{ value: EnterAnimation; label: string }> = [
+  { value: 'auto', label: 'Efeito: Auto' },
+  { value: 'spring', label: 'Mola' },
+  { value: 'slideUp', label: 'Subir' },
+  { value: 'slideLeft', label: 'Esq.' },
+  { value: 'slideRight', label: 'Dir.' },
+  { value: 'zoom', label: 'Zoom' },
+  { value: 'fade', label: 'Fade' },
 ];
 
 export const AdminPage: React.FC<AdminPageProps> = ({
@@ -748,6 +785,23 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               ))}
                             </select>
 
+                            <select
+                              value={layer.enterEffect || 'auto'}
+                              onChange={(e) =>
+                                updateLayer(layer.id, {
+                                  enterEffect: e.target.value as EnterAnimation,
+                                })
+                              }
+                              className="text-[11px] px-1.5 py-1 rounded-lg bg-[#14141a] border border-white/10 text-orange-300 focus:outline-none"
+                              title="Efeito de entrada desta parte"
+                            >
+                              {EFFECT_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+
                             {layer.role === 'ornament' && (
                               <select
                                 value={layer.enterFrom || 'auto'}
@@ -989,6 +1043,54 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 onChange={(e) => setConfig({ ...config, name: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-medium text-white focus:border-orange-400 focus:outline-none"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-zinc-400">
+                Overlay (1 clique)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {OVERLAY_OPTIONS.map((ov) => {
+                  const active = (config.overlay || 'embers') === ov.value;
+                  return (
+                    <button
+                      key={ov.value}
+                      onClick={() => setConfig({ ...config, overlay: ov.value })}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${
+                        active
+                          ? 'bg-orange-500 text-black border-orange-400'
+                          : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
+                      }`}
+                    >
+                      {ov.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-zinc-400">
+                Câmera (1 clique)
+              </label>
+              <div className="grid grid-cols-5 gap-1">
+                {CAMERA_OPTIONS.map((cm) => {
+                  const active = (config.cameraMode || 'auto') === cm.value;
+                  return (
+                    <button
+                      key={cm.value}
+                      onClick={() => setConfig({ ...config, cameraMode: cm.value })}
+                      className={`py-1.5 rounded-lg text-[11px] font-bold border transition-all ${
+                        active
+                          ? 'bg-white text-black border-white'
+                          : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
+                      }`}
+                    >
+                      {cm.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="space-y-1.5">
