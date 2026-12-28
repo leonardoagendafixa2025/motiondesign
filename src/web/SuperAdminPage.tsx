@@ -4,6 +4,7 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
+  Copy,
   CreditCard,
   DollarSign,
   Download,
@@ -14,10 +15,12 @@ import {
   Plus,
   Send,
   ShieldCheck,
+  Sparkles,
   Trash2,
   TrendingUp,
   Users,
   Video,
+  Wand2,
 } from 'lucide-react';
 
 interface AdminStats {
@@ -85,6 +88,63 @@ const fmtDate = (iso?: string) => {
 
 const MONTHLY_GOAL = 500;
 
+const CAMPAIGN_TEMPLATES = [
+  {
+    id: 'sextou',
+    label: 'Sextou / Evento',
+    name: 'Sextou dos Eventos',
+    code: 'SEXTOU1',
+    bonus: 1,
+    message:
+      '🔥 <b>SEXTOU!</b> Seu evento merece um flyer animado que para o feed!\nUse o código <code>SEXTOU1</code> ou crie seu vídeo agora por apenas <b>R$ 2,00</b> no MotionFlyer!',
+  },
+  {
+    id: 'relampago',
+    label: 'Oferta 24h',
+    name: 'Oferta Relâmpago 24h',
+    code: 'HOJE24H',
+    bonus: 2,
+    message:
+      '⚡ <b>OFERTA RELÂMPAGO (24h)!</b>\nSó hoje: crie seu vídeo vertical pronto pro Reels e WhatsApp com os novos efeitos de estúdio. Cupom: <code>HOJE24H</code>!',
+  },
+  {
+    id: 'recuperacao',
+    label: 'Quem testou grátis',
+    name: 'Volte e anime outro flyer',
+    code: 'VOLTA1',
+    bonus: 1,
+    message:
+      '👋 Curtiu seu 1º vídeo grátis no <b>MotionFlyer</b>?\nAgora temos <b>6 overlays em 1 clique</b> (brasas, fumaça, luzes, neon, confete e dourado) + novas músicas de <b>Funk e Dance</b>!',
+  },
+  {
+    id: 'funk',
+    label: 'Balada / Funk',
+    name: 'Pack Batida / Funk',
+    code: 'FUNKVIP',
+    bonus: 1,
+    message:
+      '🎧 <b>CHAMADA PROS DJS E PRODUTORES!</b>\nSuba o flyer da sua festa, escolha o estilo <b>Batida / Funk</b> e uma das 14 faixas de funk da galeria. Fica pronto em segundos!',
+  },
+  {
+    id: 'novidade',
+    label: 'Novidade no site',
+    name: 'Novos Overlays e Câmera',
+    code: 'NOVO1',
+    bonus: 1,
+    message:
+      '✨ <b>NOVIDADE NO MOTIONFLYER!</b>\nAcabamos de liberar movimentos de câmera (<b>Eagle, Shake e Zoom</b>) + efeitos individuais em cada parte do flyer. Teste agora!',
+  },
+  {
+    id: 'loja',
+    label: 'Promoção / Loja',
+    name: 'Oferta para Lojas',
+    code: 'LOJA2',
+    bonus: 1,
+    message:
+      '🛍️ <b>VENDA MAIS COM VÍDEO!</b>\nTransforme o banner da sua promoção em vídeo animado de 12 segundos por só <b>R$ 2,00</b>. Pronto para Instagram e status do WhatsApp!',
+  },
+];
+
 export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
   onBackHome,
 }) => {
@@ -105,7 +165,28 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
   const [campName, setCampName] = useState('');
   const [campCode, setCampCode] = useState('');
   const [campBonus, setCampBonus] = useState(1);
+  const [campMessage, setCampMessage] = useState('');
+  const [museRoutineCopied, setMuseRoutineCopied] = useState(false);
   const [broadcastMsg, setBroadcastMsg] = useState('');
+
+  const applyTemplate = (tpl: (typeof CAMPAIGN_TEMPLATES)[number]) => {
+    setCampName(tpl.name);
+    setCampCode(tpl.code);
+    setCampBonus(tpl.bonus);
+    setCampMessage(tpl.message);
+  };
+
+  const handleCopyMuseRoutine = async () => {
+    const url = window.location.origin + '/#/super';
+    const prompt = `Todo dia às 10h, acesse o painel Super Admin em ${url}, entre na aba "Campanhas", crie 1 campanha nova e criativa (variando entre Eventos/Sextou, Balada/Funk, Ofertas para Lojas, Restaurantes e Novidades do MotionFlyer), escolha um código de cupom inédito, escreva uma mensagem curta e chamativa em português com até 3 linhas convidando o usuário a transformar o flyer em vídeo por R$ 2,00, salve a campanha e dispare no Telegram para os usuários conectados. Me peça confirmação antes do envio final.`;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setMuseRoutineCopied(true);
+      setTimeout(() => setMuseRoutineCopied(false), 2800);
+    } catch {
+      setError('Não foi possível copiar automaticamente.');
+    }
+  };
 
   const authHeaders = (creds: { email: string; password: string }) => ({
     'Content-Type': 'application/json',
@@ -465,111 +546,268 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
           </div>
         )}
 
-        {/* Aba: Campanhas */}
+        {/* Aba: Campanhas (COMPLETA + Automação Diária com Muse) */}
         {tab === 'campaigns' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                postAction(
-                  { action: 'create_campaign', name: campName, code: campCode, bonus_credits: campBonus },
-                  'Campanha criada com sucesso!'
-                );
-                setCampName('');
-                setCampCode('');
-                setCampBonus(1);
-              }}
-              className="lg:col-span-4 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-4 h-fit"
-            >
-              <h2 className="font-display text-lg font-bold">Nova campanha</h2>
-              <input
-                type="text"
-                required
-                value={campName}
-                onChange={(e) => setCampName(e.target.value)}
-                placeholder="Nome (ex.: Lançamento Instagram)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
-              />
-              <input
-                type="text"
-                required
-                value={campCode}
-                onChange={(e) => setCampCode(e.target.value.toUpperCase())}
-                placeholder="Código (ex.: PROMO1)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-mono text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
-              />
-              <div className="space-y-1">
-                <label className="text-xs text-zinc-400">Créditos bônus</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={campBonus}
-                  onChange={(e) => setCampBonus(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:border-orange-400 focus:outline-none"
-                />
+          <div className="space-y-5">
+            {/* Bloco especial: Automação Diária com seu Muse (Meta) */}
+            <div className="rounded-3xl p-5 sm:p-6 bg-gradient-to-r from-violet-600/15 via-white/[0.03] to-sky-500/15 border border-violet-400/25 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 max-w-2xl">
+                <div className="w-11 h-11 rounded-2xl bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0">
+                  <Wand2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-base sm:text-lg font-bold text-white">
+                    Automação diária com seu Muse (Meta)
+                  </h2>
+                  <p className="text-xs sm:text-sm text-zinc-300/80 mt-0.5 leading-relaxed">
+                    Copie a rotina abaixo e cole no seu <strong>Muse</strong>. Ele acessa este painel todo dia, cria uma campanha criativa diferente e dispara no Telegram para seus{' '}
+                    <strong>{s.telegramUsersCount ?? 0}</strong> usuário(s) conectado(s).
+                  </p>
+                </div>
               </div>
               <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 font-bold text-sm text-white inline-flex items-center justify-center gap-2"
+                onClick={handleCopyMuseRoutine}
+                aria-label="Copiar rotina diária de campanhas para o Meta Muse"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white text-black hover:bg-violet-200 font-bold text-xs sm:text-sm transition-all active:scale-[0.98]"
               >
-                <Plus className="w-4 h-4" />
-                Criar campanha
+                {museRoutineCopied ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>Rotina copiada!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    <span>Copiar rotina diária pro Muse</span>
+                  </>
+                )}
               </button>
-              <p className="text-[11px] text-zinc-500">
-                Rode <code>supabase/campaigns.sql</code> uma vez no Supabase para salvar campanhas.
-              </p>
-            </form>
+            </div>
 
-            <div className="lg:col-span-8 rounded-3xl bg-white/[0.03] border border-white/[0.08] overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
-                    <tr>
-                      <th className="px-5 py-3.5">Campanha</th>
-                      <th className="px-5 py-3.5">Código</th>
-                      <th className="px-5 py-3.5">Bônus</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5">Ação</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05]">
-                    {stats.campaigns.length === 0 ? (
+            {/* Modelos prontos em 1 clique */}
+            <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] space-y-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-orange-400" />
+                <h3 className="font-display text-sm font-bold text-white">
+                  Modelos prontos em 1 clique
+                </h3>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {CAMPAIGN_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="px-3.5 py-2 rounded-full bg-white/[0.04] hover:bg-orange-500 hover:text-black border border-white/10 hover:border-orange-400 text-xs font-bold text-zinc-200 transition-all"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Criador + Disparo Telegram */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  postAction(
+                    { action: 'create_campaign', name: campName, code: campCode, bonus_credits: campBonus },
+                    'Campanha salva com sucesso!'
+                  );
+                }}
+                className="lg:col-span-5 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-4 h-fit"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-lg font-bold">Criar campanha</h2>
+                  <span className="text-[11px] font-bold text-sky-400">
+                    {s.telegramUsersCount ?? 0} no Telegram
+                  </span>
+                </div>
+
+                <input
+                  type="text"
+                  required
+                  aria-label="Nome da campanha"
+                  value={campName}
+                  onChange={(e) => setCampName(e.target.value)}
+                  placeholder="Nome (ex.: Sextou dos Eventos)"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                />
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    required
+                    aria-label="Código do cupom da campanha"
+                    value={campCode}
+                    onChange={(e) => setCampCode(e.target.value.toUpperCase())}
+                    placeholder="CUPOM"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-mono text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    aria-label="Créditos bônus"
+                    value={campBonus}
+                    onChange={(e) => setCampBonus(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:border-orange-400 focus:outline-none"
+                    title="Créditos bônus"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-zinc-400">
+                    Mensagem para o Telegram
+                  </label>
+                  <textarea
+                    rows={4}
+                    aria-label="Mensagem da campanha para o Telegram"
+                    value={campMessage}
+                    onChange={(e) => setCampMessage(e.target.value)}
+                    placeholder="Escreva a mensagem ou clique em um modelo pronto acima..."
+                    className="w-full p-3.5 rounded-2xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-sky-400 focus:outline-none resize-none"
+                  />
+                </div>
+
+                {/* Preview estilo bolha do Telegram */}
+                {campMessage.trim() && (
+                  <div className="rounded-2xl p-3.5 bg-[#182533] border border-sky-400/20 text-xs text-zinc-100 leading-relaxed space-y-1">
+                    <span className="text-[10px] font-bold text-sky-400 uppercase tracking-wider">
+                      Prévia no Telegram
+                    </span>
+                    <p
+                      className="whitespace-pre-line"
+                      dangerouslySetInnerHTML={{ __html: campMessage }}
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    aria-label="Salvar campanha"
+                    className="py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 font-bold text-xs text-white inline-flex items-center justify-center gap-1.5 transition-all"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Salvar campanha
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading || !s.telegramConfigured || !campMessage.trim()}
+                    aria-label="Disparar campanha no Telegram dos usuários"
+                    onClick={() =>
+                      postAction(
+                        { action: 'send_telegram_broadcast', message: campMessage },
+                        'Campanha disparada no Telegram dos usuários!'
+                      )
+                    }
+                    className="py-3 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_24px_rgba(249,115,22,0.45)] disabled:opacity-40 font-bold text-xs text-white inline-flex items-center justify-center gap-1.5 transition-all"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    Disparar Telegram
+                  </button>
+                </div>
+              </form>
+
+              {/* Lista de campanhas salvas */}
+              <div className="lg:col-span-7 rounded-3xl bg-white/[0.03] border border-white/[0.08] overflow-hidden h-fit">
+                <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
+                  <h3 className="font-display text-sm font-bold text-white">
+                    Campanhas salvas ({stats.campaigns.length})
+                  </h3>
+                  <span className="text-[11px] text-zinc-500">
+                    Clique em enviar para reenviar no Telegram
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
                       <tr>
-                        <td colSpan={5} className="px-5 py-8 text-center text-zinc-500">
-                          Nenhuma campanha criada ainda.
-                        </td>
+                        <th className="px-5 py-3">Campanha</th>
+                        <th className="px-5 py-3">Cupom</th>
+                        <th className="px-5 py-3">Bônus</th>
+                        <th className="px-5 py-3">Status</th>
+                        <th className="px-5 py-3">Ações</th>
                       </tr>
-                    ) : (
-                      stats.campaigns.map((c) => (
-                        <tr key={c.id}>
-                          <td className="px-5 py-3.5 font-semibold">{c.name}</td>
-                          <td className="px-5 py-3.5 font-mono text-orange-300">{c.code}</td>
-                          <td className="px-5 py-3.5">+{c.bonus_credits} vídeo(s)</td>
-                          <td className="px-5 py-3.5">
-                            <button
-                              onClick={() => postAction({ action: 'toggle_campaign', id: c.id, active: !c.active })}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                                c.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-400'
-                              }`}
-                            >
-                              {c.active ? 'Ativa' : 'Pausada'}
-                            </button>
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <button
-                              onClick={() => postAction({ action: 'delete_campaign', id: c.id }, 'Campanha removida.')}
-                              className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.05]">
+                      {stats.campaigns.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-5 py-10 text-center text-zinc-500 text-xs">
+                            Escolha um modelo pronto acima para criar sua 1ª campanha em segundos!
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                      ) : (
+                        stats.campaigns.map((c) => (
+                          <tr key={c.id} className="hover:bg-white/[0.02]">
+                            <td className="px-5 py-3.5 font-semibold text-white">
+                              {c.name}
+                            </td>
+                            <td className="px-5 py-3.5 font-mono text-xs text-orange-300">
+                              {c.code}
+                            </td>
+                            <td className="px-5 py-3.5 text-xs">
+                              +{c.bonus_credits} vídeo(s)
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <button
+                                onClick={() =>
+                                  postAction({
+                                    action: 'toggle_campaign',
+                                    id: c.id,
+                                    active: !c.active,
+                                  })
+                                }
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                  c.active
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : 'bg-white/10 text-zinc-400'
+                                }`}
+                              >
+                                {c.active ? 'Ativa' : 'Pausada'}
+                              </button>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() =>
+                                    postAction(
+                                      {
+                                        action: 'send_telegram_broadcast',
+                                        message: `🔥 <b>${c.name}</b>\nUse o cupom <code>${c.code}</code> e aproveite <b>+${c.bonus_credits} vídeo(s)</b> no MotionFlyer!`,
+                                      },
+                                      `Campanha "${c.name}" enviada no Telegram!`
+                                    )
+                                  }
+                                  disabled={!s.telegramConfigured}
+                                  className="p-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/30 disabled:opacity-30 text-sky-300"
+                                  title="Enviar esta campanha no Telegram"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    postAction(
+                                      { action: 'delete_campaign', id: c.id },
+                                      'Campanha removida.'
+                                    )
+                                  }
+                                  className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400"
+                                  title="Excluir campanha"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
