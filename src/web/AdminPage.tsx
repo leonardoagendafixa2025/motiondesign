@@ -1342,6 +1342,53 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </label>
             </div>
           )}
+
+          {/* Barra fixa de ação ao final das abas: Próximo passo + GERAR VÍDEO */}
+          <div className="flex items-center gap-2.5 pt-1">
+            {editorTab !== 'ajustes' && (
+              <button
+                type="button"
+                onClick={() =>
+                  setEditorTab(
+                    editorTab === 'arte'
+                      ? 'estilo'
+                      : editorTab === 'estilo'
+                      ? 'musica'
+                      : 'ajustes'
+                  )
+                }
+                className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-3.5 min-h-[50px] rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 font-bold text-xs sm:text-sm transition-all"
+              >
+                <span>
+                  {editorTab === 'arte'
+                    ? 'Estilo →'
+                    : editorTab === 'estilo'
+                    ? 'Música →'
+                    : 'Ajustes →'}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={renderProgress !== null}
+              aria-label="Gerar e baixar vídeo MP4"
+              className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-5 min-h-[50px] rounded-2xl bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_32px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-extrabold text-sm transition-all active:scale-[0.98]"
+            >
+              {renderProgress !== null ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Gerando vídeo… {renderProgress}%</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Gerar e baixar vídeo</span>
+                </>
+              )}
+            </button>
+          </div>
         </section>
       </main>
 
