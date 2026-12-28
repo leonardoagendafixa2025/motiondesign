@@ -183,6 +183,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           flyerAspectRatio: data.flyerAspectRatio,
           mode: data.layers.length > 0 ? 'layers' : 'blocks',
           layers: data.layers,
+          audio: { ...prev.audio, src: null, beatTimesSec: [] },
         }));
       } else {
         const parsed = await parsePsdInBrowser(file, (msg) => setBusyMessage(msg));
@@ -196,6 +197,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           flyerAspectRatio: parsed.flyerAspectRatio,
           mode: parsed.layers.length > 0 ? 'layers' : 'blocks',
           layers: parsed.layers,
+          audio: { ...prev.audio, src: null, beatTimesSec: [] },
         }));
       }
     } catch (e) {
@@ -254,6 +256,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       flyerAspectRatio: undefined,
       mode: layers.length > 0 ? 'layers' : 'blocks',
       layers: urls.length === 1 ? [] : layers,
+      audio: { ...prev.audio, src: null, beatTimesSec: [] },
     }));
   };
 
@@ -713,8 +716,102 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </section>
 
-        {/* Direita: Ajustes simples */}
+        {/* Direita: Galeria de Músicas (em cima!) + Ajustes rápidos */}
         <section className="lg:col-span-3 space-y-4">
+          {/* Galeria de Músicas por Ritmo */}
+          <div
+            id="galeria-musicas"
+            className="rounded-3xl p-5 bg-white/[0.03] border border-orange-500/20 backdrop-blur-xl space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
+                <Music className="w-4 h-4 text-orange-400" />
+                <span>Galeria de músicas</span>
+              </h2>
+              {config.audio.src && (
+                <button
+                  onClick={() => {
+                    stopPreviewAudio();
+                    setConfig({
+                      ...config,
+                      audio: { ...config.audio, src: null, beatTimesSec: [] },
+                    });
+                  }}
+                  className="text-[11px] font-semibold text-zinc-400 hover:text-rose-400 transition-colors"
+                >
+                  Sem música
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {allMoods.map((mood) => (
+                <button
+                  key={mood}
+                  onClick={() => setMusicMoodFilter(mood)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all ${
+                    musicMoodFilter === mood
+                      ? 'bg-orange-500 text-black border-orange-400'
+                      : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
+                  }`}
+                >
+                  {mood}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-1.5 max-h-[250px] overflow-y-auto pr-1 thin-scroll">
+              {filteredTracks.map((track) => {
+                const selected = config.audio.src === track.src;
+                const isPlaying = playingTrackId === track.id;
+                return (
+                  <div
+                    key={track.id}
+                    className={`flex items-center gap-2.5 p-2.5 rounded-2xl border transition-all ${
+                      selected
+                        ? 'bg-orange-500/15 border-orange-400/50'
+                        : 'bg-white/[0.03] border-white/[0.06] hover:border-white/15'
+                    }`}
+                  >
+                    <button
+                      onClick={() => togglePreviewTrack(track)}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                        isPlaying
+                          ? 'bg-orange-500 text-black'
+                          : 'bg-white/10 hover:bg-white/20 text-white'
+                      }`}
+                      title={isPlaying ? 'Pausar' : 'Ouvir prévia'}
+                    >
+                      {isPlaying ? (
+                        <Pause className="w-3.5 h-3.5 fill-current" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                      )}
+                    </button>
+
+                    <button
+                      onClick={() => selectGalleryTrack(track)}
+                      className="flex-1 min-w-0 text-left"
+                    >
+                      <p className="text-xs font-bold text-white truncate">
+                        {track.title}
+                      </p>
+                      <p className="text-[10px] font-semibold text-zinc-400">
+                        {track.mood}
+                      </p>
+                    </button>
+
+                    {selected && (
+                      <span className="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-500 text-black">
+                        Ativa
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-5">
             <h2 className="font-display text-sm font-bold text-white">
               Ajustes rápidos
@@ -894,96 +991,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 className="w-5 h-5 accent-orange-500 rounded"
               />
             </label>
-          </div>
-
-          {/* Galeria de Músicas por Ritmo */}
-          <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
-                <Music className="w-4 h-4 text-orange-400" />
-                <span>Galeria de músicas</span>
-              </h2>
-              {config.audio.src && (
-                <button
-                  onClick={() =>
-                    setConfig({
-                      ...config,
-                      audio: { ...config.audio, src: null, beatTimesSec: [] },
-                    })
-                  }
-                  className="text-[11px] font-semibold text-zinc-400 hover:text-rose-400 transition-colors"
-                >
-                  Sem música
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {allMoods.map((mood) => (
-                <button
-                  key={mood}
-                  onClick={() => setMusicMoodFilter(mood)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all ${
-                    musicMoodFilter === mood
-                      ? 'bg-orange-500 text-black border-orange-400'
-                      : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
-                  }`}
-                >
-                  {mood}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1 thin-scroll">
-              {filteredTracks.map((track) => {
-                const selected = config.audio.src === track.src;
-                const isPlaying = playingTrackId === track.id;
-                return (
-                  <div
-                    key={track.id}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-2xl border transition-all ${
-                      selected
-                        ? 'bg-orange-500/15 border-orange-400/50'
-                        : 'bg-white/[0.03] border-white/[0.06] hover:border-white/15'
-                    }`}
-                  >
-                    <button
-                      onClick={() => togglePreviewTrack(track)}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                        isPlaying
-                          ? 'bg-orange-500 text-black'
-                          : 'bg-white/10 hover:bg-white/20 text-white'
-                      }`}
-                      title={isPlaying ? 'Pausar' : 'Ouvir prévia'}
-                    >
-                      {isPlaying ? (
-                        <Pause className="w-3.5 h-3.5 fill-current" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                      )}
-                    </button>
-
-                    <button
-                      onClick={() => selectGalleryTrack(track)}
-                      className="flex-1 min-w-0 text-left"
-                    >
-                      <p className="text-xs font-bold text-white truncate">
-                        {track.title}
-                      </p>
-                      <p className="text-[10px] font-semibold text-zinc-400">
-                        {track.mood}
-                      </p>
-                    </button>
-
-                    {selected && (
-                      <span className="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-orange-500 text-black">
-                        Ativa
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           </div>
         </section>
       </main>
