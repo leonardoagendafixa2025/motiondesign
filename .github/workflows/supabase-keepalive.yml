@@ -1,0 +1,19 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    # Segunda e quinta às 09:00 (horário de Brasília)
+    - cron: '0 12 * * 1,4'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping silencioso no Supabase via API do site
+        run: |
+          STATUS=$(curl -s -o /tmp/body.txt -w "%{http_code}" "https://motiondesign-one.vercel.app/api/quota?deviceId=keepalive_ping")
+          echo "HTTP $STATUS"
+          cat /tmp/body.txt
+          echo ""
+          test "$STATUS" -eq 200
