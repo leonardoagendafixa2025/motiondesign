@@ -23,6 +23,7 @@ interface LayerRendererProps {
   totalFrames: number;
   assembleStartFrame: number;
   preset: PresetConfig;
+  fitMode?: 'cover' | 'contain';
 }
 
 const getEnterVector = (
@@ -59,6 +60,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   totalFrames,
   assembleStartFrame,
   preset,
+  fitMode = 'cover',
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -79,7 +81,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   const imgStyle: React.CSSProperties = {
     width: '100%',
     height: '100%',
-    objectFit: 'cover',
+    objectFit: fitMode,
     userSelect: 'none',
     pointerEvents: 'none',
   };

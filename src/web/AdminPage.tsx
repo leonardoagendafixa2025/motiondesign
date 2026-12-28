@@ -931,7 +931,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <button
                       key={f.sub}
                       onClick={() =>
-                        setConfig({ ...config, width: f.w, height: f.h })
+                        setConfig({
+                          ...config,
+                          width: f.w,
+                          height: f.h,
+                          // Se a arte for mais larga que 9:16 e escolher Stories, ajusta para Inteiro para não cortar!
+                          fitMode:
+                            f.h === 1920 &&
+                            (config.flyerAspectRatio ?? 0.8) > 0.68
+                              ? 'contain'
+                              : 'cover',
+                        })
                       }
                       className={`py-2 px-2.5 rounded-xl text-left border transition-all ${
                         active
@@ -949,6 +959,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       >
                         {f.sub}
                       </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {[
+                  { id: 'cover' as const, label: 'Tela cheia' },
+                  { id: 'contain' as const, label: 'Inteiro (sem cortar)' },
+                ].map((fm) => {
+                  const active = (config.fitMode || 'cover') === fm.id;
+                  return (
+                    <button
+                      key={fm.id}
+                      onClick={() => setConfig({ ...config, fitMode: fm.id })}
+                      className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-all ${
+                        active
+                          ? 'bg-white text-black border-white'
+                          : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
+                      }`}
+                    >
+                      {fm.label}
                     </button>
                   );
                 })}

@@ -80,6 +80,8 @@ export interface FlyerConfig {
   mode: 'auto' | 'layers' | 'blocks';
   /** Preset de direção de arte (Impacto, Batida/Funk, Luxo, Clean) */
   preset?: AnimationPreset;
+  /** Enquadramento: 'cover' preenche tudo; 'contain' mostra o flyer inteiro sem cortar (fundo escuro limpo, sem blur) */
+  fitMode?: 'cover' | 'contain';
   /** Lista de camadas em PNG exportadas do flyer */
   layers: FlyerLayer[];
   /** Porcentagens padrão da linha do tempo (0 a 100) */

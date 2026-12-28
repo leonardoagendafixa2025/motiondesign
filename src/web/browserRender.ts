@@ -23,22 +23,25 @@ const springOvershoot = (t: number): number => {
   return 1 - Math.exp(-6.5 * t) * Math.cos(t * Math.PI * 2.1);
 };
 
-const drawCover = (
+const drawFitted = (
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
   boxX: number,
   boxY: number,
   boxW: number,
-  boxH: number
+  boxH: number,
+  fitMode: 'cover' | 'contain' = 'cover'
 ) => {
   const ir = img.width / Math.max(1, img.height);
   const br = boxW / Math.max(1, boxH);
   let dw = boxW;
   let dh = boxH;
-  if (ir > br) {
-    dw = boxH * ir;
+  if (fitMode === 'cover') {
+    if (ir > br) dw = boxH * ir;
+    else dh = boxW / ir;
   } else {
-    dh = boxW / ir;
+    if (ir > br) dh = boxW / ir;
+    else dw = boxH * ir;
   }
   const dx = boxX + (boxW - dw) / 2;
   const dy = boxY + (boxH - dh) / 2;
@@ -117,6 +120,8 @@ export const renderVideoInBrowser = async (
     getLayersByRole(visibleLayers, r).forEach((it, idx) => roleIndexMap.set(it.id, idx));
   }
 
+  const fitMode = config.fitMode || 'cover';
+
   const drawFrame = (frame: number) => {
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#000';
@@ -166,7 +171,7 @@ export const renderVideoInBrowser = async (
       ];
       ctx.save();
       ctx.globalAlpha = 0.12;
-      drawCover(ctx, origImg, 0, 0, W, H);
+      drawFitted(ctx, origImg, 0, 0, W, H, fitMode);
       ctx.restore();
 
       for (const b of blocks) {
@@ -180,7 +185,7 @@ export const renderVideoInBrowser = async (
         ctx.rect(0, H * b.top, W, H * (1 - b.top - b.bottom));
         ctx.clip();
         ctx.translate(0, (1 - p) * b.dy);
-        drawCover(ctx, origImg, 0, 0, W, H);
+        drawFitted(ctx, origImg, 0, 0, W, H, fitMode);
         ctx.restore();
       }
     } else {
@@ -200,7 +205,7 @@ export const renderVideoInBrowser = async (
           ctx.translate(cx, cy);
           ctx.scale(s, s);
           ctx.translate(-cx, -cy);
-          drawCover(ctx, img, 0, 0, W, H);
+          drawFitted(ctx, img, 0, 0, W, H, fitMode);
         } else if (layer.role === 'ornament') {
           const start = timeline.ornaments.startFrame + Math.round(idxInRole * 0.14 * fps);
           const p = easeOutCubic(clamp01((frame - start) / Math.max(1, fps * 0.6)));
@@ -214,7 +219,7 @@ export const renderVideoInBrowser = async (
             layer.enterFrom === 'top' ? -180 : layer.enterFrom === 'bottom' ? 180 : 0;
           ctx.globalAlpha = p;
           ctx.translate((1 - p) * ox, (1 - p) * oy);
-          drawCover(ctx, img, 0, 0, W, H);
+          drawFitted(ctx, img, 0, 0, W, H, fitMode);
         } else if (layer.role === 'hero') {
           const start =
             timeline.hero.startFrame +
@@ -232,7 +237,7 @@ export const renderVideoInBrowser = async (
           ctx.translate(cx + (1 - p) * sideOffset, cy + (1 - p) * 90);
           ctx.scale(s, s);
           ctx.translate(-cx, -cy);
-          drawCover(ctx, img, 0, 0, W, H);
+          drawFitted(ctx, img, 0, 0, W, H, fitMode);
         } else if (layer.role === 'title') {
           const start = timeline.title.startFrame;
           const local = (frame - start) / Math.max(1, fps * 0.75);
@@ -245,7 +250,7 @@ export const renderVideoInBrowser = async (
           ctx.translate(cx, cy);
           ctx.scale(s, s);
           ctx.translate(-cx, -cy);
-          drawCover(ctx, img, 0, 0, W, H);
+          drawFitted(ctx, img, 0, 0, W, H, fitMode);
         } else {
           const start =
             timeline.info.startFrame +
@@ -259,7 +264,7 @@ export const renderVideoInBrowser = async (
             preset.id === 'clean' ? 0 : idxInRole % 2 === 0 ? -14 : 14;
           ctx.globalAlpha = clamp01(p * 1.15);
           ctx.translate((1 - p) * side, (1 - p) * 40);
-          drawCover(ctx, img, 0, 0, W, H);
+          drawFitted(ctx, img, 0, 0, W, H, fitMode);
         }
 
         ctx.restore();
@@ -321,7 +326,7 @@ export const renderVideoInBrowser = async (
     if (holdOpacity > 0) {
       ctx.save();
       ctx.globalAlpha = holdOpacity;
-      drawCover(ctx, origImg, 0, 0, W, H);
+      drawFitted(ctx, origImg, 0, 0, W, H, fitMode);
       ctx.restore();
     }
   };

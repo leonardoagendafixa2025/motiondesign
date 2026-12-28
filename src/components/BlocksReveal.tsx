@@ -6,19 +6,24 @@ import type { ComputedTimeline } from '../timeline';
 interface BlocksRevealProps {
   src: string;
   timeline: ComputedTimeline;
+  fitMode?: 'cover' | 'contain';
 }
 
 /**
  * Modo sem camadas: revela o original.png por blocos (topo, meio, rodapé)
  * com zoom suave e transições sem corte seco, sem redesenhar nada.
  */
-export const BlocksReveal: React.FC<BlocksRevealProps> = ({ src, timeline }) => {
+export const BlocksReveal: React.FC<BlocksRevealProps> = ({
+  src,
+  timeline,
+  fitMode = 'cover',
+}) => {
   const frame = useCurrentFrame();
 
   const imgStyle: React.CSSProperties = {
     width: '100%',
     height: '100%',
-    objectFit: 'cover',
+    objectFit: fitMode,
     userSelect: 'none',
     pointerEvents: 'none',
   };

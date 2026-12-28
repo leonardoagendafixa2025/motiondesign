@@ -193,6 +193,8 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
     );
   };
 
+  const fitMode = config.fitMode || 'cover';
+
   const sceneContent = (
     <AbsoluteFill
       style={{
@@ -212,7 +214,11 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
         }}
       >
         {timeline.useBlocksMode ? (
-          <BlocksReveal src={config.originalSrc} timeline={timeline} />
+          <BlocksReveal
+            src={config.originalSrc}
+            timeline={timeline}
+            fitMode={fitMode}
+          />
         ) : (
           <>
             {backgrounds.map((layer, idx) => (
@@ -227,6 +233,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
                 preset={preset}
+                fitMode={fitMode}
               />
             ))}
 
@@ -242,6 +249,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
                 preset={preset}
+                fitMode={fitMode}
               />
             ))}
 
@@ -257,6 +265,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
                 preset={preset}
+                fitMode={fitMode}
               />
             ))}
 
@@ -272,6 +281,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
                 preset={preset}
+                fitMode={fitMode}
               />
             ))}
 
@@ -287,6 +297,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
                 totalFrames={timeline.totalFrames}
                 assembleStartFrame={timeline.assemble.startFrame}
                 preset={preset}
+                fitMode={fitMode}
               />
             ))}
           </>
@@ -365,7 +376,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
           style={{
             width: '100%',
             height: '100%',
-            objectFit: 'cover',
+            objectFit: fitMode,
           }}
         />
       </AbsoluteFill>
