@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getClientIp, sha256, sbFetch, getSupabaseConfig } from './_shared.js';
+import { sendTelegramAlert } from './_telegram.js';
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -63,6 +64,9 @@ export default async function handler(req, res) {
         }),
       });
       const user = Array.isArray(created) ? created[0] : created;
+      await sendTelegramAlert(
+        `👤 <b>Novo cadastro no MotionFlyer!</b>\nE-mail: <b>${cleanEmail}</b>`
+      );
       return res.status(200).json({
         ok: true,
         user: { id: user.id, email: user.email },

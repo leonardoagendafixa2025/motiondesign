@@ -1,4 +1,5 @@
 import { sbFetch, getSupabaseConfig } from './_shared.js';
+import { sendTelegramAlert } from './_telegram.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -54,6 +55,10 @@ export default async function handler(req, res) {
         updated_at: new Date().toISOString(),
       }),
     });
+
+    await sendTelegramAlert(
+      `💰 <b>NOVA VENDA APROVADA!</b>\nValor: <b>R$ ${((Number(order.amount_cents) || 200) / 100).toFixed(2).replace('.', ',')}</b>\nPedido: <code>${orderNsu}</code>\nCréditos liberados: +1`
+    );
 
     return res.status(200).json({ ok: true, credited: true });
   } catch (e) {

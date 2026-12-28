@@ -1,28 +1,39 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  CreditCard,
   DollarSign,
+  Download,
   Flame,
   Loader2,
   Lock,
+  Megaphone,
   Plus,
-  RefreshCw,
+  Send,
   ShieldCheck,
+  Trash2,
+  TrendingUp,
   Users,
   Video,
-  CreditCard,
-  Clock,
 } from 'lucide-react';
 
 interface AdminStats {
   summary: {
     totalRevenueReais: number;
+    revenueTodayReais: number;
     paidOrdersCount: number;
     pendingOrdersCount: number;
     freeUsedCount: number;
     openCredits: number;
     usersCount: number;
+    conversionToSignup: number;
+    conversionToPaid: number;
+    telegramConfigured: boolean;
   };
+  series: Array<{ key: string; label: string; tests: number; paid: number }>;
   orders: Array<{
     order_nsu: string;
     amount_cents: number;
@@ -36,6 +47,15 @@ interface AdminStats {
     created_at: string;
     last_login_at: string;
   }>;
+  campaigns: Array<{
+    id: string;
+    name: string;
+    code: string;
+    bonus_credits: number;
+    active: boolean;
+    uses: number;
+    created_at: string;
+  }>;
   quotas: Array<{
     id: string;
     ip_short: string;
@@ -44,6 +64,9 @@ interface AdminStats {
     updated_at: string;
   }>;
 }
+
+const fmtBRL = (val: number) =>
+  `R$ ${val.toFixed(2).replace('.', ',')}`;
 
 const fmtDate = (iso?: string) => {
   if (!iso) return '—';
@@ -59,16 +82,53 @@ const fmtDate = (iso?: string) => {
   }
 };
 
+const MONTHLY_GOAL = 500;
+
 export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
   onBackHome,
 }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [authedCreds, setAuthedCreds] = useState<{ email: string; password: string } | null>(null);
+  const [authedCreds, setAuthedCreds] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'orders' | 'users' | 'quotas'>('orders');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<
+    'overview' | 'orders' | 'users' | 'campaigns' | 'telegram' | 'quotas'
+  >('overview');
+
+  const [campName, setCampName] = useState('');
+  const [campCode, setCampCode] = useState('');
+  const [campBonus, setCampBonus] = useState(1);
+
+  const authHeaders = (creds: { email: string; password: string }) => ({
+    'Content-Type': 'application/json',
+    'x-admin-email': creds.email,
+    'x-admin-password': creds.password,
+  });
+
+  // Atualização em tempo real automática (a cada 5 segundos enquanto aberto)
+  useEffect(() => {
+    if (!authedCreds) return;
+    const timer = setInterval(() => {
+      fetch('/api/admin-stats', {
+        headers: {
+          'x-admin-email': authedCreds.email,
+          'x-admin-password': authedCreds.password,
+        },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.summary) setStats(data);
+        })
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [authedCreds]);
 
   const fetchStats = async (em: string, pw: string) => {
     setLoading(true);
@@ -91,25 +151,40 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
     }
   };
 
-  const handleGrantCredit = async (quotaId: string) => {
+  const postAction = async (payload: Record<string, unknown>, okMsg?: string) => {
     if (!authedCreds) return;
     setLoading(true);
+    setError(null);
+    setNotice(null);
     try {
       const res = await fetch('/api/admin-stats', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-email': authedCreds.email,
-          'x-admin-password': authedCreds.password,
-        },
-        body: JSON.stringify({ action: 'grant_credit', quotaId }),
+        headers: authHeaders(authedCreds),
+        body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error('Falha ao liberar crédito.');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha na operação.');
+      if (okMsg) setNotice(okMsg);
       await fetchStats(authedCreds.email, authedCreds.password);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro.');
       setLoading(false);
     }
+  };
+
+  const handleExportCsv = () => {
+    if (!stats) return;
+    const rows = [
+      ['Email', 'Cadastro', 'Ultimo Acesso'].join(';'),
+      ...stats.users.map((u) => [u.email, fmtDate(u.created_at), fmtDate(u.last_login_at)].join(';')),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cadastros-motionflyer.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   if (!authedCreds || !stats) {
@@ -132,7 +207,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
           <div>
             <h1 className="font-display text-2xl font-bold">Super Admin</h1>
             <p className="text-sm text-zinc-400 mt-1">
-              Digite sua senha de administrador para ver vendas, cadastros e usos.
+              Entre com seu e-mail e senha para acompanhar métricas, vendas, campanhas e Telegram.
             </p>
           </div>
 
@@ -191,6 +266,11 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
   }
 
   const s = stats.summary;
+  const maxBar = Math.max(
+    1,
+    ...stats.series.map((d) => Math.max(d.tests, d.paid))
+  );
+  const goalPct = Math.min(100, Math.round((s.totalRevenueReais / MONTHLY_GOAL) * 100));
 
   return (
     <div className="min-h-screen bg-[#060608] text-white">
@@ -201,19 +281,23 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
           </div>
           <div>
             <p className="font-display font-bold text-sm">Super Admin</p>
-            <p className="text-[11px] text-zinc-400">MotionFlyer · Ao vivo</p>
+            <p className="text-[11px] text-zinc-400">
+              Central de Vendas · Telegram{' '}
+              <span className={s.telegramConfigured ? 'text-emerald-400' : 'text-amber-400'}>
+                {s.telegramConfigured ? 'Online' : 'Pendente'}
+              </span>
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => fetchStats(authedCreds.email, authedCreds.password)}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Atualizar</span>
-          </button>
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            </span>
+            Ao vivo
+          </span>
           <button
             onClick={onBackHome}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold"
@@ -230,80 +314,322 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
             {error}
           </div>
         )}
+        {notice && (
+          <div className="px-4 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-sm flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" />
+            <span>{notice}</span>
+          </div>
+        )}
 
-        {/* KPIs */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* KPIs Executivos */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
           {[
-            {
-              icon: DollarSign,
-              label: 'Total faturado',
-              value: `R$ ${s.totalRevenueReais.toFixed(2).replace('.', ',')}`,
-              accent: 'text-emerald-400',
-            },
-            {
-              icon: CreditCard,
-              label: 'Pagos',
-              value: s.paidOrdersCount,
-              accent: 'text-orange-400',
-            },
-            {
-              icon: Clock,
-              label: 'Pendentes',
-              value: s.pendingOrdersCount,
-              accent: 'text-amber-300',
-            },
-            {
-              icon: Video,
-              label: 'Testes grátis',
-              value: s.freeUsedCount,
-              accent: 'text-sky-400',
-            },
-            {
-              icon: Users,
-              label: 'Cadastros',
-              value: s.usersCount,
-              accent: 'text-violet-400',
-            },
+            { icon: DollarSign, label: 'Faturamento total', value: fmtBRL(s.totalRevenueReais), sub: `Hoje: ${fmtBRL(s.revenueTodayReais)}`, color: 'text-emerald-400' },
+            { icon: CreditCard, label: 'Vendas pagas', value: s.paidOrdersCount, sub: `${s.openCredits} crédito(s) aberto(s)`, color: 'text-orange-400' },
+            { icon: Clock, label: 'Pendentes', value: s.pendingOrdersCount, sub: 'Aguardando Pix', color: 'text-amber-300' },
+            { icon: Video, label: 'Testes grátis', value: s.freeUsedCount, sub: 'Pessoas únicas', color: 'text-sky-400' },
+            { icon: Users, label: 'Cadastros', value: s.usersCount, sub: `${s.conversionToSignup}% dos testes`, color: 'text-violet-400' },
+            { icon: TrendingUp, label: 'Conversão venda', value: `${s.conversionToPaid}%`, sub: 'Grátis → Pago', color: 'text-rose-400' },
           ].map((k) => {
             const Icon = k.icon;
             return (
               <div
                 key={k.label}
-                className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08]"
+                className="rounded-3xl p-4 sm:p-5 bg-white/[0.03] border border-white/[0.08] hover:border-white/15 transition-colors"
               >
-                <Icon className={`w-5 h-5 ${k.accent} mb-3`} />
-                <p className="text-xs text-zinc-400 font-medium">{k.label}</p>
-                <p className="font-display text-2xl font-bold mt-1">{k.value}</p>
+                <Icon className={`w-5 h-5 ${k.color} mb-2.5`} />
+                <p className="text-[11px] text-zinc-400 font-medium">{k.label}</p>
+                <p className="font-display text-2xl font-bold mt-0.5">{k.value}</p>
+                <p className="text-[10px] text-zinc-500 mt-1">{k.sub}</p>
               </div>
             );
           })}
         </div>
 
-        {/* Abas */}
-        <div className="flex gap-2">
+        {/* Navegação de Abas */}
+        <div className="flex flex-wrap gap-2">
           {[
-            { id: 'orders' as const, label: `Pedidos (${stats.orders.length})` },
-            { id: 'users' as const, label: `Cadastros (${stats.users.length})` },
-            { id: 'quotas' as const, label: `Acessos / IPs (${stats.quotas.length})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${
-                tab === t.id
-                  ? 'bg-orange-500 text-black border-orange-400'
-                  : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+            { id: 'overview' as const, icon: BarChart3, label: 'Visão geral' },
+            { id: 'orders' as const, icon: CreditCard, label: `Pedidos (${stats.orders.length})` },
+            { id: 'users' as const, icon: Users, label: `Cadastros (${stats.users.length})` },
+            { id: 'campaigns' as const, icon: Megaphone, label: `Campanhas (${stats.campaigns.length})` },
+            { id: 'telegram' as const, icon: Send, label: 'Telegram' },
+            { id: 'quotas' as const, icon: ShieldCheck, label: `Acessos (${stats.quotas.length})` },
+          ].map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition-all ${
+                  tab === t.id
+                    ? 'bg-orange-500 text-black border-orange-400'
+                    : 'bg-white/[0.03] text-zinc-400 border-white/10 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Tabelas */}
-        <div className="rounded-3xl bg-white/[0.03] border border-white/[0.08] overflow-hidden">
-          <div className="overflow-x-auto">
-            {tab === 'orders' && (
+        {/* Aba: Visão Geral */}
+        {tab === 'overview' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Gráfico 7 dias */}
+            <div className="lg:col-span-8 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="font-display text-lg font-bold">Últimos 7 dias</h2>
+                  <p className="text-xs text-zinc-400">Testes grátis vs. vendas pagas por dia</p>
+                </div>
+                <div className="flex items-center gap-4 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-sky-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-sky-400" />
+                    Testes
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-orange-300">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-orange-500" />
+                    Vendas
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-52 flex items-end justify-between gap-3 pt-4">
+                {stats.series.map((d) => (
+                  <div key={d.key} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                    <div className="w-full flex items-end justify-center gap-1.5 h-full">
+                      <div
+                        className="w-4 sm:w-6 rounded-t-lg bg-gradient-to-t from-sky-600 to-sky-400 transition-all duration-500"
+                        style={{ height: `${Math.max(4, (d.tests / maxBar) * 100)}%` }}
+                        title={`${d.tests} testes`}
+                      />
+                      <div
+                        className="w-4 sm:w-6 rounded-t-lg bg-gradient-to-t from-orange-600 to-amber-400 transition-all duration-500"
+                        style={{ height: `${Math.max(4, (d.paid / maxBar) * 100)}%` }}
+                        title={`${d.paid} vendas`}
+                      />
+                    </div>
+                    <span className="text-[10px] font-semibold text-zinc-400">{d.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Meta + Funil */}
+            <div className="lg:col-span-4 space-y-5">
+              <div className="rounded-3xl p-6 bg-gradient-to-br from-emerald-500/15 to-white/[0.02] border border-emerald-500/25 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-300">Meta mensal</span>
+                  <span className="text-xs font-bold text-white">{goalPct}%</span>
+                </div>
+                <p className="font-display text-2xl font-bold">
+                  {fmtBRL(s.totalRevenueReais)}{' '}
+                  <span className="text-sm font-medium text-zinc-400">/ {fmtBRL(MONTHLY_GOAL)}</span>
+                </p>
+                <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-700"
+                    style={{ width: `${Math.max(3, goalPct)}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-3">
+                <h3 className="font-display text-sm font-bold">Funil de conversão</h3>
+                {[
+                  { label: 'Testes grátis', val: s.freeUsedCount, pct: 100, color: 'bg-sky-400' },
+                  { label: 'Criaram conta', val: s.usersCount, pct: s.conversionToSignup, color: 'bg-violet-400' },
+                  { label: 'Pagaram R$ 2,00', val: s.paidOrdersCount, pct: s.conversionToPaid, color: 'bg-orange-500' },
+                ].map((f) => (
+                  <div key={f.label} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-zinc-300">{f.label}</span>
+                      <span className="font-bold text-white">
+                        {f.val} ({f.pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${f.color}`}
+                        style={{ width: `${Math.min(100, Math.max(2, f.pct))}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Aba: Campanhas */}
+        {tab === 'campaigns' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postAction(
+                  { action: 'create_campaign', name: campName, code: campCode, bonus_credits: campBonus },
+                  'Campanha criada com sucesso!'
+                );
+                setCampName('');
+                setCampCode('');
+                setCampBonus(1);
+              }}
+              className="lg:col-span-4 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-4 h-fit"
+            >
+              <h2 className="font-display text-lg font-bold">Nova campanha</h2>
+              <input
+                type="text"
+                required
+                value={campName}
+                onChange={(e) => setCampName(e.target.value)}
+                placeholder="Nome (ex.: Lançamento Instagram)"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                value={campCode}
+                onChange={(e) => setCampCode(e.target.value.toUpperCase())}
+                placeholder="Código (ex.: PROMO1)"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-mono text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+              />
+              <div className="space-y-1">
+                <label className="text-xs text-zinc-400">Créditos bônus</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={campBonus}
+                  onChange={(e) => setCampBonus(Number(e.target.value))}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white focus:border-orange-400 focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 font-bold text-sm text-white inline-flex items-center justify-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                Criar campanha
+              </button>
+              <p className="text-[11px] text-zinc-500">
+                Rode <code>supabase/campaigns.sql</code> uma vez no Supabase para salvar campanhas.
+              </p>
+            </form>
+
+            <div className="lg:col-span-8 rounded-3xl bg-white/[0.03] border border-white/[0.08] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
+                    <tr>
+                      <th className="px-5 py-3.5">Campanha</th>
+                      <th className="px-5 py-3.5">Código</th>
+                      <th className="px-5 py-3.5">Bônus</th>
+                      <th className="px-5 py-3.5">Status</th>
+                      <th className="px-5 py-3.5">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.05]">
+                    {stats.campaigns.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-5 py-8 text-center text-zinc-500">
+                          Nenhuma campanha criada ainda.
+                        </td>
+                      </tr>
+                    ) : (
+                      stats.campaigns.map((c) => (
+                        <tr key={c.id}>
+                          <td className="px-5 py-3.5 font-semibold">{c.name}</td>
+                          <td className="px-5 py-3.5 font-mono text-orange-300">{c.code}</td>
+                          <td className="px-5 py-3.5">+{c.bonus_credits} vídeo(s)</td>
+                          <td className="px-5 py-3.5">
+                            <button
+                              onClick={() => postAction({ action: 'toggle_campaign', id: c.id, active: !c.active })}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                c.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-400'
+                              }`}
+                            >
+                              {c.active ? 'Ativa' : 'Pausada'}
+                            </button>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <button
+                              onClick={() => postAction({ action: 'delete_campaign', id: c.id }, 'Campanha removida.')}
+                              className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Aba: Telegram */}
+        {tab === 'telegram' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-6 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400">
+                    <Send className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-lg font-bold">Alertas no Telegram</h2>
+                    <p className="text-xs text-zinc-400">Receba aviso na hora que entrar venda ou cadastro</p>
+                  </div>
+                </div>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-bold ${
+                    s.telegramConfigured
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-amber-500/20 text-amber-300'
+                  }`}
+                >
+                  {s.telegramConfigured ? 'Conectado' : 'Configurar'}
+                </span>
+              </div>
+
+              <button
+                onClick={() => postAction({ action: 'test_telegram' }, 'Mensagem de teste enviada para o seu Telegram!')}
+                disabled={loading || !s.telegramConfigured}
+                className="w-full py-3.5 rounded-full bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-black font-bold text-sm inline-flex items-center justify-center gap-2 transition-all"
+              >
+                <Send className="w-4 h-4" />
+                Enviar alerta de teste agora
+              </button>
+            </div>
+
+            <div className="lg:col-span-6 rounded-3xl p-6 bg-white/[0.03] border border-white/[0.08] space-y-3 text-sm text-zinc-300">
+              <h3 className="font-display text-base font-bold text-white">Como conectar em 1 minuto</h3>
+              <ol className="list-decimal list-inside space-y-2 text-zinc-400">
+                <li>No Telegram, abra o <strong className="text-white">@BotFather</strong> e mande <code>/newbot</code>.</li>
+                <li>Copie o <strong className="text-white">Token</strong> gerado.</li>
+                <li>Mande uma mensagem pro seu bot e pegue seu <strong className="text-white">Chat ID</strong> no <strong className="text-white">@userinfobot</strong>.</li>
+                <li>Na <strong className="text-white">Vercel → Settings → Environment Variables</strong>, adicione:
+                  <div className="mt-2 p-3 rounded-xl bg-black/40 border border-white/10 font-mono text-xs text-sky-300 space-y-1">
+                    <div>TELEGRAM_BOT_TOKEN=seu_token</div>
+                    <div>TELEGRAM_CHAT_ID=seu_chat_id</div>
+                  </div>
+                </li>
+                <li>Faça um <strong className="text-white">Redeploy</strong> e clique em <em>Enviar alerta de teste</em>!</li>
+              </ol>
+            </div>
+          </div>
+        )}
+
+        {/* Aba: Pedidos */}
+        {tab === 'orders' && (
+          <div className="rounded-3xl bg-white/[0.03] border border-white/[0.08] overflow-hidden">
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
                   <tr>
@@ -323,12 +649,8 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                   ) : (
                     stats.orders.map((o) => (
                       <tr key={o.order_nsu} className="hover:bg-white/[0.02]">
-                        <td className="px-5 py-3.5 font-mono text-xs text-zinc-300">
-                          {o.order_nsu}
-                        </td>
-                        <td className="px-5 py-3.5 font-bold">
-                          R$ {((Number(o.amount_cents) || 0) / 100).toFixed(2).replace('.', ',')}
-                        </td>
+                        <td className="px-5 py-3.5 font-mono text-xs text-zinc-300">{o.order_nsu}</td>
+                        <td className="px-5 py-3.5 font-bold">{fmtBRL((Number(o.amount_cents) || 0) / 100)}</td>
                         <td className="px-5 py-3.5">
                           <span
                             className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
@@ -340,52 +662,66 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                             {o.status === 'paid' ? 'Pago' : 'Pendente'}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-zinc-400 text-xs">
-                          {fmtDate(o.created_at)}
-                        </td>
+                        <td className="px-5 py-3.5 text-zinc-400 text-xs">{fmtDate(o.created_at)}</td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
-            )}
+            </div>
+          </div>
+        )}
 
-            {tab === 'users' && (
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
-                  <tr>
-                    <th className="px-5 py-3.5">E-mail</th>
-                    <th className="px-5 py-3.5">Cadastro</th>
-                    <th className="px-5 py-3.5">Último acesso</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {stats.users.length === 0 ? (
+        {/* Aba: Cadastros */}
+        {tab === 'users' && (
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <button
+                onClick={handleExportCsv}
+                disabled={stats.users.length === 0}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold disabled:opacity-40"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Exportar CSV
+              </button>
+            </div>
+            <div className="rounded-3xl bg-white/[0.03] border border-white/[0.08] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
                     <tr>
-                      <td colSpan={3} className="px-5 py-8 text-center text-zinc-500">
-                        Nenhum cadastro ainda.
-                      </td>
+                      <th className="px-5 py-3.5">E-mail</th>
+                      <th className="px-5 py-3.5">Cadastro</th>
+                      <th className="px-5 py-3.5">Último acesso</th>
                     </tr>
-                  ) : (
-                    stats.users.map((u) => (
-                      <tr key={u.id} className="hover:bg-white/[0.02]">
-                        <td className="px-5 py-3.5 font-semibold text-white">
-                          {u.email}
-                        </td>
-                        <td className="px-5 py-3.5 text-zinc-400 text-xs">
-                          {fmtDate(u.created_at)}
-                        </td>
-                        <td className="px-5 py-3.5 text-zinc-400 text-xs">
-                          {fmtDate(u.last_login_at)}
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.05]">
+                    {stats.users.length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="px-5 py-8 text-center text-zinc-500">
+                          Nenhum cadastro ainda.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            )}
+                    ) : (
+                      stats.users.map((u) => (
+                        <tr key={u.id} className="hover:bg-white/[0.02]">
+                          <td className="px-5 py-3.5 font-semibold text-white">{u.email}</td>
+                          <td className="px-5 py-3.5 text-zinc-400 text-xs">{fmtDate(u.created_at)}</td>
+                          <td className="px-5 py-3.5 text-zinc-400 text-xs">{fmtDate(u.last_login_at)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
 
-            {tab === 'quotas' && (
+        {/* Aba: Acessos / IPs */}
+        {tab === 'quotas' && (
+          <div className="rounded-3xl bg-white/[0.03] border border-white/[0.08] overflow-hidden">
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-white/[0.08] text-xs text-zinc-400 uppercase">
                   <tr>
@@ -406,9 +742,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                   ) : (
                     stats.quotas.map((q) => (
                       <tr key={q.id} className="hover:bg-white/[0.02]">
-                        <td className="px-5 py-3.5 font-mono text-xs text-zinc-300">
-                          {q.ip_short}…
-                        </td>
+                        <td className="px-5 py-3.5 font-mono text-xs text-zinc-300">{q.ip_short}…</td>
                         <td className="px-5 py-3.5 text-xs font-bold">
                           {q.free_used ? (
                             <span className="text-rose-300">Usado</span>
@@ -417,12 +751,10 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                           )}
                         </td>
                         <td className="px-5 py-3.5 font-bold">{q.paid_credits}</td>
-                        <td className="px-5 py-3.5 text-zinc-400 text-xs">
-                          {fmtDate(q.updated_at)}
-                        </td>
+                        <td className="px-5 py-3.5 text-zinc-400 text-xs">{fmtDate(q.updated_at)}</td>
                         <td className="px-5 py-3.5">
                           <button
-                            onClick={() => handleGrantCredit(q.id)}
+                            onClick={() => postAction({ action: 'grant_credit', quotaId: q.id }, '+1 crédito liberado!')}
                             className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-orange-500/20 hover:bg-orange-500 text-orange-300 hover:text-black text-xs font-bold transition-all"
                           >
                             <Plus className="w-3 h-3" />
@@ -434,9 +766,9 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                   )}
                 </tbody>
               </table>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </main>
     </div>
   );
