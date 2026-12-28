@@ -10,7 +10,7 @@ export interface MusicTrack {
 export const MUSIC_GALLERY: MusicTrack[] = [
   {
     "id": "track_1",
-    "title": "Aurec Dance Music",
+    "title": "Energy Beat",
     "mood": "Dance",
     "src": "/music/dance/aurec-dance-music-584839.mp3",
     "bpm": 122,
@@ -46,7 +46,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_2",
-    "title": "Kulakovka Dance",
+    "title": "Pulse Drive",
     "mood": "Dance",
     "src": "/music/dance/kulakovka-dance-278468.mp3",
     "bpm": 117,
@@ -74,7 +74,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_3",
-    "title": "Mondamusic Dance Club",
+    "title": "Night Vibes",
     "mood": "Dance",
     "src": "/music/dance/mondamusic-dance-club-597188.mp3",
     "bpm": 150,
@@ -111,7 +111,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_4",
-    "title": "Paulyudin Dance House Pop Waiting For You",
+    "title": "Waiting For You",
     "mood": "Dance",
     "src": "/music/dance/paulyudin-dance-house-pop-waiting-for-you-475318.mp3",
     "bpm": 111,
@@ -147,7 +147,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_5",
-    "title": "The Mountain Trap Dance",
+    "title": "Peak Rhythm",
     "mood": "Dance",
     "src": "/music/dance/the_mountain-trap-dance-593079.mp3",
     "bpm": 143,
@@ -182,7 +182,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_6",
-    "title": "Vjgalaxy Club Night Party Music",
+    "title": "After Hours",
     "mood": "Dance",
     "src": "/music/dance/vjgalaxy-club-night-party-music-573078.mp3",
     "bpm": 119,
@@ -216,7 +216,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_7",
-    "title": "09 Dj Cz Construcao De Amor",
+    "title": "Construção de Amor",
     "mood": "Funk",
     "src": "/music/funk/09-dj-cz-construcao-de-amor.mp3",
     "bpm": 128,
@@ -247,7 +247,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_8",
-    "title": "10 Dexhenry Esse Cupido Nao Me Ajuda",
+    "title": "Esse Cupido Não Me Ajuda",
     "mood": "Funk",
     "src": "/music/funk/10-dexhenry-esse-cupido-nao-me-ajuda.mp3",
     "bpm": 115,
@@ -282,7 +282,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_9",
-    "title": "11 Dj Ryder Sequencia Da Botacao",
+    "title": "Sequência da Botação",
     "mood": "Funk",
     "src": "/music/funk/11-dj-ryder-sequencia-da-botacao.mp3",
     "bpm": 111,
@@ -315,7 +315,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_10",
-    "title": "13 Mc Meno K A Firma Segue Lucrando",
+    "title": "A Firma Segue Lucrando",
     "mood": "Funk",
     "src": "/music/funk/13-mc-meno-k-a-firma-segue-lucrando.mp3",
     "bpm": 107,
@@ -348,7 +348,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_11",
-    "title": "15 Mc Meno K Senta Poca",
+    "title": "Senta Poca",
     "mood": "Funk",
     "src": "/music/funk/15-mc-meno-k-senta-poca.mp3",
     "bpm": 120,
@@ -383,7 +383,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_12",
-    "title": "16 Mc Lele Jp Toma Gostosona",
+    "title": "Toma Gostosona",
     "mood": "Funk",
     "src": "/music/funk/16-mc-lele-jp-toma-gostosona.mp3",
     "bpm": 118,
@@ -413,7 +413,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_13",
-    "title": "18 Mc Willian Valentino",
+    "title": "Valentino",
     "mood": "Funk",
     "src": "/music/funk/18-mc-willian-valentino.mp3",
     "bpm": 97,
@@ -438,7 +438,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_14",
-    "title": "20 Dj Gustomares Bandido Problematico",
+    "title": "Bandido Problemático",
     "mood": "Funk",
     "src": "/music/funk/20-dj-gustomares-bandido-problematico.mp3",
     "bpm": 105,
@@ -467,7 +467,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_15",
-    "title": "22 Mc Negao Original Vou Pela Madrugada",
+    "title": "Vou Pela Madrugada",
     "mood": "Funk",
     "src": "/music/funk/22-mc-negao-original-vou-pela-madrugada.mp3",
     "bpm": 126,
@@ -493,7 +493,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_16",
-    "title": "23 Theuzzin Boa Noite Cheguei",
+    "title": "Boa Noite Cheguei",
     "mood": "Funk",
     "src": "/music/funk/23-theuzzin-boa-noite-cheguei.mp3",
     "bpm": 94,
@@ -523,7 +523,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_17",
-    "title": "24 Prod Gomes Faz Assim",
+    "title": "Faz Assim",
     "mood": "Funk",
     "src": "/music/funk/24-prod-gomes-faz-assim.mp3",
     "bpm": 92,
@@ -556,7 +556,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_18",
-    "title": "26 Yuri Redicopa Rebola Nao Para",
+    "title": "Rebola Não Para",
     "mood": "Funk",
     "src": "/music/funk/26-yuri-redicopa-rebola-nao-para.mp3",
     "bpm": 126,
@@ -588,7 +588,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_19",
-    "title": "30 Dj Biel Divulga Tipo Nino Vs Kabrinha",
+    "title": "Tipo Nino vs Kabrinha",
     "mood": "Funk",
     "src": "/music/funk/30-dj-biel-divulga-tipo-nino-vs-kabrinha.mp3",
     "bpm": 124,
@@ -614,7 +614,7 @@ export const MUSIC_GALLERY: MusicTrack[] = [
   },
   {
     "id": "track_20",
-    "title": "31 Off Faca Seu Cd Com Dj Adriano Azevedo",
+    "title": "Mix Especial DJ",
     "mood": "Funk",
     "src": "/music/funk/31-off-faca-seu-cd-com-dj-adriano-azevedo-67996815594.mp3",
     "bpm": 112,
