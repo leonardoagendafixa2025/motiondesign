@@ -625,7 +625,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }));
   };
 
-  // Gera e baixa o vídeo 100% no navegador (1 grátis, depois R$ 2,00 via InfinitePay!)
+  // Gera e baixa o vídeo 100% no navegador (1 grátis, depois R$ 3,00 via InfinitePay!)
   const handleExport = async () => {
     setErrorMsg(null);
     setDownloadItem(null);
@@ -684,7 +684,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setPayError(null);
     if (selectedPlan === 'wallet') {
       if (customWalletCents < VIDEO_PRICE_CENTS) {
-        setPayError('O valor mínimo para depósito é R$ 2,00.');
+        setPayError('O valor mínimo para depósito é R$ 3,00.');
         return;
       }
       if (customWalletCents > 50000) {
@@ -1755,7 +1755,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </h3>
               <p className="text-sm text-zinc-400">
                 {authMode === 'register'
-                  ? 'Leva 10 segundos — sem precisar confirmar e-mail! Assim você continua criando vídeos por R$ 2,00.'
+                  ? 'Leva 10 segundos — sem precisar confirmar e-mail! Assim você continua criando vídeos por R$ 3,00.'
                   : 'Entre com seu e-mail e senha para continuar.'}
               </p>
             </div>
@@ -2019,7 +2019,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <div>
                   <p className="text-sm font-bold text-white">Colocar saldo na conta</p>
                   <p className="text-[11px] text-zinc-400">
-                    Deposite o quanto quiser (cada vídeo desconta R$ 2,00)
+                    Deposite o quanto quiser (cada vídeo desconta R$ 3,00)
                   </p>
                 </div>
                 <span
@@ -2086,7 +2086,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               {selectedPlan === 'wallet' && (
                 <p className="text-[11px] font-medium text-emerald-300">
                   {customWalletCents < VIDEO_PRICE_CENTS
-                    ? 'Valor mínimo para depósito: R$ 2,00'
+                    ? 'Valor mínimo para depósito: R$ 3,00'
                     : customWalletCents > 50000
                     ? 'Valor máximo por depósito: R$ 500,00'
                     : (() => {
@@ -2150,11 +2150,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <Sparkles className="w-5 h-5 shrink-0" />
                   <span>
                     {selectedPlan === 'single'
-                      ? 'Pagar R$ 2,00 (1 vídeo)'
+                      ? 'Pagar R$ 3,00 (1 vídeo)'
                       : selectedPlan === 'pack5'
-                      ? 'Comprar 5 vídeos por R$ 8,00'
+                      ? 'Comprar 5 vídeos por R$ 13,00'
                       : selectedPlan === 'pack10'
-                      ? 'Comprar 10 vídeos por R$ 15,00'
+                      ? 'Comprar 10 vídeos por R$ 25,00'
                       : `Depositar ${formatBRL(customWalletCents)} de saldo`}
                   </span>
                 </>

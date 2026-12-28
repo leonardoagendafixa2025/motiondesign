@@ -17,7 +17,7 @@ create table if not exists public.payment_orders (
   order_nsu text primary key,
   ip_hash text not null,
   device_hash text,
-  amount_cents integer not null default 200,
+  amount_cents integer not null default 300,
   order_type text not null default 'credits',
   credits_to_add integer not null default 1,
   status text not null default 'pending',

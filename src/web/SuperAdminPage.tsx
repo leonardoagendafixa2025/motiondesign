@@ -110,7 +110,7 @@ const CAMPAIGN_TEMPLATES = [
     code: 'SEXTOU1',
     bonus: 1,
     message:
-      '🔥 <b>SEXTOU!</b> Seu evento merece um flyer animado que para o feed!\nUse o código <code>SEXTOU1</code> ou crie seu vídeo agora por apenas <b>R$ 2,00</b> no MotionFlyer!',
+      '🔥 <b>SEXTOU!</b> Seu evento merece um flyer animado que para o feed!\nUse o código <code>SEXTOU1</code> ou crie seu vídeo agora por apenas <b>R$ 3,00</b> no MotionFlyer!',
   },
   {
     id: 'relampago',
@@ -155,7 +155,7 @@ const CAMPAIGN_TEMPLATES = [
     code: 'LOJA2',
     bonus: 1,
     message:
-      '🛍️ <b>VENDA MAIS COM VÍDEO!</b>\nTransforme o banner da sua promoção em vídeo animado de 12 segundos por só <b>R$ 2,00</b>. Pronto para Instagram e status do WhatsApp!',
+      '🛍️ <b>VENDA MAIS COM VÍDEO!</b>\nTransforme o banner da sua promoção em vídeo animado de 12 segundos por só <b>R$ 3,00</b>. Pronto para Instagram e status do WhatsApp!',
   },
 ];
 
@@ -201,7 +201,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
 
   const handleCopyMuseRoutine = async () => {
     const url = window.location.origin + '/#/super';
-    const prompt = `Todo dia às 10h, acesse o painel Super Admin em ${url}, entre na aba "Campanhas", crie 1 campanha nova e criativa (variando entre Eventos/Sextou, Balada/Funk, Ofertas para Lojas, Restaurantes e Novidades do MotionFlyer), escolha um código de cupom inédito, escreva uma mensagem curta e chamativa em português com até 3 linhas convidando o usuário a transformar o flyer em vídeo por R$ 2,00, salve a campanha e dispare no Telegram para os usuários conectados. Me peça confirmação antes do envio final.`;
+    const prompt = `Todo dia às 10h, acesse o painel Super Admin em ${url}, entre na aba "Campanhas", crie 1 campanha nova e criativa (variando entre Eventos/Sextou, Balada/Funk, Ofertas para Lojas, Restaurantes e Novidades do MotionFlyer), escolha um código de cupom inédito, escreva uma mensagem curta e chamativa em português com até 3 linhas convidando o usuário a transformar o flyer em vídeo por R$ 3,00, salve a campanha e dispare no Telegram para os usuários conectados. Me peça confirmação antes do envio final.`;
     try {
       await navigator.clipboard.writeText(prompt);
       setMuseRoutineCopied(true);
@@ -608,7 +608,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
                 {[
                   { label: 'Testes grátis', val: s.freeUsedCount, pct: 100, color: 'bg-sky-400' },
                   { label: 'Criaram conta', val: s.usersCount, pct: s.conversionToSignup, color: 'bg-violet-400' },
-                  { label: 'Pagaram R$ 2,00', val: s.paidOrdersCount, pct: s.conversionToPaid, color: 'bg-orange-500' },
+                  { label: 'Pedidos pagos', val: s.paidOrdersCount, pct: s.conversionToPaid, color: 'bg-orange-500' },
                 ].map((f) => (
                   <div key={f.label} className="space-y-1">
                     <div className="flex justify-between text-xs">

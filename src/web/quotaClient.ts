@@ -1,4 +1,4 @@
-export const VIDEO_PRICE_CENTS = 200; // R$ 2,00
+export const VIDEO_PRICE_CENTS = 300; // R$ 3,00
 
 export type CheckoutPlanId = 'single' | 'pack5' | 'pack10' | 'wallet';
 
@@ -17,26 +17,26 @@ export const CREDIT_PACKAGES: CreditPackage[] = [
     id: 'single',
     title: '1 vídeo',
     credits: 1,
-    priceCents: 200,
-    unitLabel: 'R$ 2,00 / vídeo',
+    priceCents: 300,
+    unitLabel: 'R$ 3,00 / vídeo',
   },
   {
     id: 'pack5',
     title: 'Pacote 5 vídeos',
     credits: 5,
-    priceCents: 800,
-    unitLabel: 'R$ 1,60 / vídeo',
+    priceCents: 1300,
+    unitLabel: 'R$ 2,60 / vídeo',
     badge: 'Mais escolhido',
-    discountLabel: '-20%',
+    discountLabel: '-13%',
   },
   {
     id: 'pack10',
     title: 'Pacote 10 vídeos',
     credits: 10,
-    priceCents: 1500,
-    unitLabel: 'R$ 1,50 / vídeo',
+    priceCents: 2500,
+    unitLabel: 'R$ 2,50 / vídeo',
     badge: 'Melhor valor',
-    discountLabel: '-25%',
+    discountLabel: '-17%',
   },
 ];
 

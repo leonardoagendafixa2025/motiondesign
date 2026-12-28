@@ -1,5 +1,5 @@
 import { getSupabaseConfig } from './_shared.js';
-import { creditPaidOrder, verifyInfinitePayOrder } from './_infinitepay.js';
+import { VIDEO_PRICE_CENTS, creditPaidOrder, verifyInfinitePayOrder } from './_infinitepay.js';
 
 /**
  * Chamado pelo site quando o cliente retorna do checkout da InfinitePay.
@@ -53,7 +53,7 @@ export default async function handler(req, res) {
         freeAvailable: false,
         paidCredits: Number(result.paidCredits) || 0,
         walletCents: Number(result.walletCents) || 0,
-        canExport: (Number(result.paidCredits) || 0) > 0 || (Number(result.walletCents) || 0) >= 200,
+        canExport: (Number(result.paidCredits) || 0) > 0 || (Number(result.walletCents) || 0) >= VIDEO_PRICE_CENTS,
         configured: true,
       },
     });

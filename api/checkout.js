@@ -20,14 +20,14 @@ export default async function handler(req, res) {
     const rawPlan = String(req.body?.plan || 'single').trim();
     let orderType = 'credits';
     let creditsToAdd = 1;
-    let priceCents = 200;
+    let priceCents = 300;
     let itemLabel = PRICING_PLANS.single.label;
     let nsuPrefix = 'mf1';
 
     if (rawPlan === 'wallet') {
       const requested = Math.round(Number(req.body?.amountCents) || 0);
       if (requested < MIN_WALLET_CENTS) {
-        return res.status(400).json({ error: 'O depósito mínimo é de R$ 2,00.' });
+        return res.status(400).json({ error: 'O depósito mínimo é de R$ 3,00.' });
       }
       if (requested > MAX_WALLET_CENTS) {
         return res.status(400).json({ error: 'O depósito máximo por vez é de R$ 500,00.' });

@@ -1,8 +1,8 @@
 import { sbFetch } from './_shared.js';
 import { sendTelegramAlert } from './_telegram.js';
 
-export const VIDEO_PRICE_CENTS = 200; // R$ 2,00 por vídeo
-export const MIN_WALLET_CENTS = 200; // R$ 2,00 mínimo para recarga livre
+export const VIDEO_PRICE_CENTS = 300; // R$ 3,00 por vídeo
+export const MIN_WALLET_CENTS = 300; // R$ 3,00 mínimo para recarga livre
 export const MAX_WALLET_CENTS = 50000; // R$ 500,00 máximo por recarga
 
 export const PRICING_PLANS = {
@@ -10,7 +10,7 @@ export const PRICING_PLANS = {
     id: 'single',
     prefix: 'mf1',
     label: '1 Video Animado - MotionFlyer',
-    priceCents: 200,
+    priceCents: 300,
     credits: 1,
     orderType: 'credits',
   },
@@ -18,7 +18,7 @@ export const PRICING_PLANS = {
     id: 'pack5',
     prefix: 'mf5',
     label: 'Pacote 5 Videos - MotionFlyer',
-    priceCents: 800,
+    priceCents: 1300,
     credits: 5,
     orderType: 'credits',
   },
@@ -26,7 +26,7 @@ export const PRICING_PLANS = {
     id: 'pack10',
     prefix: 'mf10',
     label: 'Pacote 10 Videos - MotionFlyer',
-    priceCents: 1500,
+    priceCents: 2500,
     credits: 10,
     orderType: 'credits',
   },

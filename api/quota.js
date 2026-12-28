@@ -125,7 +125,7 @@ export default async function handler(req, res) {
           });
         }
 
-        // 3. Se tem saldo depositado na carteira (>= R$ 2,00), desconta R$ 2,00
+        // 3. Se tem saldo depositado na carteira (>= R$ 3,00), desconta R$ 3,00
         if (state.walletCents >= VIDEO_PRICE_CENTS) {
           let remainingToDeduct = VIDEO_PRICE_CENTS;
           for (const row of rows) {
