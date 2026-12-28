@@ -2,13 +2,19 @@ import crypto from 'node:crypto';
 import { sbFetch, getSupabaseConfig } from './_shared.js';
 
 function isAuthorized(req) {
-  const expected = process.env.ADMIN_PASSWORD;
-  if (!expected) return { ok: false, missing: true };
-  const provided = String(req.headers['x-admin-password'] || '');
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return { ok: false, missing: false };
-  return { ok: crypto.timingSafeEqual(a, b), missing: false };
+  const expectedPass = process.env.ADMIN_PASSWORD;
+  const expectedEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  if (!expectedPass) return { ok: false, missing: true };
+
+  const providedPass = String(req.headers['x-admin-password'] || '');
+  const providedEmail = String(req.headers['x-admin-email'] || '').trim().toLowerCase();
+
+  const a = Buffer.from(providedPass);
+  const b = Buffer.from(expectedPass);
+  const passOk = a.length === b.length && crypto.timingSafeEqual(a, b);
+  const emailOk = !expectedEmail || providedEmail === expectedEmail;
+
+  return { ok: passOk && emailOk, missing: false };
 }
 
 export default async function handler(req, res) {

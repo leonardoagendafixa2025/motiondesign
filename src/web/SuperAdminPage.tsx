@@ -62,24 +62,28 @@ const fmtDate = (iso?: string) => {
 export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
   onBackHome,
 }) => {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [authedPassword, setAuthedPassword] = useState<string | null>(null);
+  const [authedCreds, setAuthedCreds] = useState<{ email: string; password: string } | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'orders' | 'users' | 'quotas'>('orders');
 
-  const fetchStats = async (pw: string) => {
+  const fetchStats = async (em: string, pw: string) => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/admin-stats', {
-        headers: { 'x-admin-password': pw },
+        headers: {
+          'x-admin-email': em.trim(),
+          'x-admin-password': pw,
+        },
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao carregar dados.');
       setStats(data);
-      setAuthedPassword(pw);
+      setAuthedCreds({ email: em.trim(), password: pw });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao conectar.');
     } finally {
@@ -88,26 +92,27 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
   };
 
   const handleGrantCredit = async (quotaId: string) => {
-    if (!authedPassword) return;
+    if (!authedCreds) return;
     setLoading(true);
     try {
       const res = await fetch('/api/admin-stats', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-admin-password': authedPassword,
+          'x-admin-email': authedCreds.email,
+          'x-admin-password': authedCreds.password,
         },
         body: JSON.stringify({ action: 'grant_credit', quotaId }),
       });
       if (!res.ok) throw new Error('Falha ao liberar crédito.');
-      await fetchStats(authedPassword);
+      await fetchStats(authedCreds.email, authedCreds.password);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro.');
       setLoading(false);
     }
   };
 
-  if (!authedPassword || !stats) {
+  if (!authedCreds || !stats) {
     return (
       <div className="min-h-screen bg-[#060608] text-white flex items-center justify-center p-4">
         <div className="w-full max-w-sm rounded-[32px] p-8 bg-[#0e0e14] border border-white/10 shadow-2xl space-y-6">
@@ -140,17 +145,26 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              fetchStats(password);
+              fetchStats(email, password);
             }}
             className="space-y-4"
           >
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="E-mail de administrador"
+              className="w-full px-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+              required
+            />
+
             <div className="relative">
               <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Sua senha (ADMIN_PASSWORD)"
+                placeholder="Senha de administrador"
                 className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
                 required
               />
@@ -193,7 +207,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => fetchStats(authedPassword)}
+            onClick={() => fetchStats(authedCreds.email, authedCreds.password)}
             disabled={loading}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold"
           >
