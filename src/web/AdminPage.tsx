@@ -34,6 +34,7 @@ import {
   consumeQuota,
   createInfinitePayCheckout,
   fetchQuota,
+  getOrCreateDeviceId,
   type QuotaState,
 } from './quotaClient';
 
@@ -96,6 +97,59 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [payLoading, setPayLoading] = useState(false);
   const [museCopied, setMuseCopied] = useState(false);
+
+  const [authUser, setAuthUser] = useState<{ id: string; email: string } | null>(() => {
+    try {
+      const saved = localStorage.getItem('mf_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: authMode,
+          email: authEmail,
+          password: authPassword,
+          deviceId: getOrCreateDeviceId(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.user) {
+        throw new Error(data.error || 'Não foi possível entrar agora.');
+      }
+      setAuthUser(data.user);
+      try {
+        localStorage.setItem('mf_user', JSON.stringify(data.user));
+      } catch {
+        // ignore
+      }
+      setAuthModalOpen(false);
+      setAuthPassword('');
+      // Se já usou o grátis e não tem crédito, leva direto para o modal de R$ 2,00
+      if (!quota.freeAvailable && quota.paidCredits <= 0) {
+        setPayModalOpen(true);
+      }
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Erro ao criar conta.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
   const handleCopyMusePrompt = async () => {
     const url = window.location.origin + '/#/admin';
@@ -320,10 +374,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setDownloadItem(null);
 
     // Verifica e consome cota (IP + aparelho no servidor)
+    const wasFree = quota.freeAvailable;
     const check = await consumeQuota();
     setQuota(check.state);
     if (!check.ok) {
-      setPayModalOpen(true);
+      if (!authUser) {
+        setAuthMode('register');
+        setAuthModalOpen(true);
+      } else {
+        setPayModalOpen(true);
+      }
       return;
     }
 
@@ -343,6 +403,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       a.href = url;
       a.download = result.filename;
       a.click();
+
+      // Após o 1º vídeo grátis, convida a criar login (e-mail + senha, sem confirmação!)
+      if (wasFree && !authUser) {
+        setTimeout(() => {
+          setAuthMode('register');
+          setAuthModalOpen(true);
+        }, 700);
+      }
     } catch (e) {
       setErrorMsg(
         e instanceof Error
@@ -405,6 +473,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {authUser ? (
+            <span className="hidden lg:inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.06] border border-white/10 text-zinc-300 truncate max-w-[190px]">
+              {authUser.email}
+            </span>
+          ) : null}
+
           <span
             className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border ${
               quota.freeAvailable
@@ -1114,6 +1188,109 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </section>
       </main>
+
+      {/* Modal de Cadastro/Login rápido após o 1º vídeo grátis (sem confirmação por e-mail!) */}
+      {authModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+          <div className="relative w-full max-w-md rounded-[32px] p-7 bg-[#0f0f15] border border-white/15 shadow-[0_30px_100px_rgba(0,0,0,0.8)] space-y-5">
+            <button
+              onClick={() => setAuthModalOpen(false)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-zinc-400 hover:text-white transition-colors"
+              aria-label="Fechar"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="space-y-1.5">
+              <h3 className="font-display text-2xl font-bold text-white">
+                {authMode === 'register'
+                  ? 'Crie sua conta grátis'
+                  : 'Entrar na sua conta'}
+              </h3>
+              <p className="text-sm text-zinc-400">
+                {authMode === 'register'
+                  ? 'Leva 10 segundos — sem precisar confirmar e-mail! Assim você continua criando vídeos por R$ 2,00.'
+                  : 'Entre com seu e-mail e senha para continuar.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.05]">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('register');
+                  setAuthError(null);
+                }}
+                className={`py-2 rounded-lg text-xs font-bold transition-all ${
+                  authMode === 'register'
+                    ? 'bg-orange-500 text-black'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Criar conta
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError(null);
+                }}
+                className={`py-2 rounded-lg text-xs font-bold transition-all ${
+                  authMode === 'login'
+                    ? 'bg-orange-500 text-black'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Já tenho conta
+              </button>
+            </div>
+
+            {authError && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-medium">
+                {authError}
+              </div>
+            )}
+
+            <form onSubmit={handleAuthSubmit} className="space-y-3">
+              <input
+                type="email"
+                required
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="Seu e-mail"
+                className="w-full px-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder="Senha (mínimo 6 caracteres)"
+                className="w-full px-4 py-3 rounded-xl bg-white/[0.05] border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:border-orange-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 text-white font-bold text-sm hover:shadow-[0_0_30px_rgba(249,115,22,0.45)] disabled:opacity-60 inline-flex items-center justify-center gap-2 transition-all"
+              >
+                {authLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Salvando...</span>
+                  </>
+                ) : (
+                  <span>
+                    {authMode === 'register'
+                      ? 'Criar conta e continuar'
+                      : 'Entrar'}
+                  </span>
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal de Pagamento R$ 2,00 via InfinitePay */}
       {payModalOpen && (
