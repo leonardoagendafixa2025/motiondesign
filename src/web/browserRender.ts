@@ -83,8 +83,8 @@ export const renderVideoInBrowser = async (
 ): Promise<BrowserRenderResult> => {
   const durationSec = Math.min(12, Math.max(4, rawConfig.durationInSeconds));
   const fps = 30;
-  const W = 1080;
-  const H = 1920;
+  const W = rawConfig.width || 1080;
+  const H = rawConfig.height || 1920;
   const visibleLayers = rawConfig.layers.filter((l) => l.visible !== false);
   const config: FlyerConfig = {
     ...rawConfig,

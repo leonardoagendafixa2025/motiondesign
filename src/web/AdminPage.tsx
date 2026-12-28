@@ -30,6 +30,16 @@ interface AdminPageProps {
 
 const MAX_DURATION_SEC = 12;
 
+const detectBestFormat = (
+  aspectRatio?: number
+): { width: number; height: number } => {
+  if (!aspectRatio) return { width: 1080, height: 1920 };
+  // Mais próximo de 4:5 (0.8) -> Feed (1080x1350); mais vertical (<= 0.68) -> Stories/Reels (1080x1920)
+  return aspectRatio >= 0.68
+    ? { width: 1080, height: 1350 }
+    : { width: 1080, height: 1920 };
+};
+
 const ROLE_OPTIONS: Array<{ value: LayerRole; label: string }> = [
   { value: 'background', label: 'Fundo' },
   { value: 'ornament', label: 'Destaque' },
@@ -98,9 +108,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         const res = await fetch('/api/upload-psd', { method: 'POST', body: form });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Não foi possível abrir esse arquivo.');
+        const fmt = detectBestFormat(data.flyerAspectRatio);
         setConfig((prev) => ({
           ...prev,
           name: file.name.replace(/\.psd$/i, ''),
+          width: fmt.width,
+          height: fmt.height,
           originalSrc: data.originalSrc,
           flyerAspectRatio: data.flyerAspectRatio,
           mode: data.layers.length > 0 ? 'layers' : 'blocks',
@@ -108,9 +121,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         }));
       } else {
         const parsed = await parsePsdInBrowser(file, (msg) => setBusyMessage(msg));
+        const fmt = detectBestFormat(parsed.flyerAspectRatio);
         setConfig((prev) => ({
           ...prev,
           name: parsed.name,
+          width: fmt.width,
+          height: fmt.height,
           originalSrc: parsed.originalSrc,
           flyerAspectRatio: parsed.flyerAspectRatio,
           mode: parsed.layers.length > 0 ? 'layers' : 'blocks',
@@ -568,10 +584,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
         {/* Centro: Player ao vivo */}
         <section className="lg:col-span-5 flex flex-col items-center">
-          <div className="w-full max-w-[395px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)]">
-            <div className="rounded-[26px] overflow-hidden bg-black aspect-[9/16]">
+          <div className="w-full max-w-[395px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)] transition-all duration-300">
+            <div
+              className="rounded-[26px] overflow-hidden bg-black transition-all duration-300"
+              style={{ aspectRatio: `${config.width} / ${config.height}` }}
+            >
               <Player
-                key={`${config.originalSrc}-${durationSec}-${config.mode}`}
+                key={`${config.originalSrc}-${durationSec}-${config.mode}-${config.width}x${config.height}`}
                 component={FlyerComposition}
                 inputProps={{ config: { ...config, durationInSeconds: durationSec } }}
                 durationInFrames={durationFrames}
@@ -604,6 +623,44 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 onChange={(e) => setConfig({ ...config, name: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-medium text-white focus:border-orange-400 focus:outline-none"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-zinc-400">
+                Formato do vídeo
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { label: 'Stories / Reels', sub: '1080×1920', w: 1080, h: 1920 },
+                  { label: 'Feed', sub: '1080×1350', w: 1080, h: 1350 },
+                ].map((f) => {
+                  const active = config.width === f.w && config.height === f.h;
+                  return (
+                    <button
+                      key={f.sub}
+                      onClick={() =>
+                        setConfig({ ...config, width: f.w, height: f.h })
+                      }
+                      className={`py-2 px-2.5 rounded-xl text-left border transition-all ${
+                        active
+                          ? 'bg-orange-500 text-black border-orange-400'
+                          : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
+                      }`}
+                    >
+                      <span className="block text-xs font-bold leading-tight">
+                        {f.label}
+                      </span>
+                      <span
+                        className={`block text-[10px] font-semibold mt-0.5 ${
+                          active ? 'text-black/75' : 'text-zinc-500'
+                        }`}
+                      >
+                        {f.sub}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="space-y-1.5">
