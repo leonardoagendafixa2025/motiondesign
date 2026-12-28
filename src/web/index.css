@@ -41,12 +41,12 @@
 .orb-b { animation: floatOrbB 19s ease-in-out infinite; }
 .orb-c { animation: floatOrbC 22s ease-in-out infinite; }
 
-/* Entrada cinematográfica */
+/* Entrada cinematográfica rápida e nítida */
 @keyframes riseBlur {
   0% {
     opacity: 0;
-    transform: translate3d(0, 28px, 0) scale(0.98);
-    filter: blur(10px);
+    transform: translate3d(0, 16px, 0) scale(0.99);
+    filter: blur(4px);
   }
   100% {
     opacity: 1;
@@ -55,10 +55,10 @@
   }
 }
 
-.reveal-1 { animation: riseBlur 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both; }
-.reveal-2 { animation: riseBlur 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both; }
-.reveal-3 { animation: riseBlur 1s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both; }
-.reveal-4 { animation: riseBlur 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.42s both; }
+.reveal-1 { animation: riseBlur 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both; }
+.reveal-2 { animation: riseBlur 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both; }
+.reveal-3 { animation: riseBlur 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both; }
+.reveal-4 { animation: riseBlur 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both; }
 
 /* Flutuação suave do celular/showcase */
 @keyframes gentleFloat {

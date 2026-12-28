@@ -152,6 +152,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, deviceId: getOrCreateDeviceId() }),
       });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) {
+        throw new Error('Cupons só ficam ativos na versão online do site.');
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Cupom inválido.');
       setQuota(data.state);
@@ -590,10 +594,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               <Flame className="w-4 h-4 text-white" />
             </div>
             <div className="truncate">
-              <p className="font-display text-sm font-bold text-white truncate">
-                Criador de Vídeo
+              <p className="font-display text-sm font-bold text-white truncate whitespace-nowrap">
+                Criador
               </p>
-              <p className="text-[11px] text-zinc-400 truncate">{config.name}</p>
+              <p className="hidden sm:block text-[11px] text-zinc-400 truncate">
+                {config.name}
+              </p>
             </div>
           </div>
         </div>
@@ -645,17 +651,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             onClick={handleExport}
             disabled={renderProgress !== null}
             aria-label="Baixar vídeo MP4 pronto"
-            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_30px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all active:scale-[0.97]"
+            className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full bg-gradient-to-r from-orange-500 to-rose-600 hover:shadow-[0_0_30px_rgba(249,115,22,0.5)] disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-all active:scale-[0.97]"
           >
             {renderProgress !== null ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Gerando {renderProgress}%</span>
+                <span>{renderProgress}%</span>
               </>
             ) : (
               <>
-                <Download className="w-4 h-4" />
-                <span>Baixar vídeo</span>
+                <Download className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Baixar vídeo</span>
+                <span className="sm:hidden">Baixar</span>
               </>
             )}
           </button>
@@ -718,6 +725,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 component={FlyerComposition}
                 inputProps={{ config: { ...config, durationInSeconds: durationSec } }}
                 durationInFrames={durationFrames}
+                initialFrame={Math.max(0, Math.round(durationFrames * 0.92))}
                 fps={config.fps}
                 compositionWidth={config.width}
                 compositionHeight={config.height}
@@ -856,7 +864,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           }`}
                         >
                           <div className="flex items-center gap-2.5">
-                            <div className="w-9 h-11 rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0">
+                            <div
+                              className="w-9 h-11 rounded-lg overflow-hidden border border-white/15 shrink-0"
+                              style={{
+                                backgroundImage:
+                                  'linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%)',
+                                backgroundSize: '8px 8px',
+                                backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0',
+                                backgroundColor: '#18181b',
+                              }}
+                            >
                               <img
                                 src={layer.src}
                                 alt={layer.label}

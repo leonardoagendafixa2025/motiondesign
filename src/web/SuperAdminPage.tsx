@@ -386,9 +386,8 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
 
             {showForgotHint && (
               <div className="px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-zinc-300 leading-relaxed">
-                Para trocar sua senha de administrador com segurança, altere{' '}
-                <strong className="text-white">ADMIN_PASSWORD</strong> na Vercel em{' '}
-                <em>Settings → Environment Variables</em> e clique em <em>Redeploy</em>.
+                Por segurança, a redefinição de senha de administrador é feita
+                diretamente nas configurações do servidor.
               </div>
             )}
 
