@@ -182,10 +182,10 @@ export const flyerConfig: FlyerConfig = {
     fadeOutSec: 1.2,
   },
 
-  // Motion blur leve durante os movimentos (desativado no hold final)
+  // Motion blur leve durante os movimentos (desligado por padrão para fluidez; ativável no painel)
   motionBlur: {
-    enabled: true,
-    samples: 4,
+    enabled: false,
+    samples: 2,
     shutterAngle: 90,
   },
 

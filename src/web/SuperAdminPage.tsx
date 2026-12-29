@@ -431,7 +431,7 @@ export const SuperAdminPage: React.FC<{ onBackHome: () => void }> = ({
 
   return (
     <div className="min-h-screen bg-[#060608] text-white">
-      <header className="sticky top-0 z-30 h-16 bg-[#060608]/85 backdrop-blur-xl border-b border-white/[0.08] px-5 sm:px-8 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 h-16 bg-[#060608]/95 sm:bg-[#060608]/85 sm:backdrop-blur-xl border-b border-white/[0.08] px-5 sm:px-8 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <img
             src="/favicon.png"

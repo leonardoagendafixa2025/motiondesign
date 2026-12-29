@@ -1,5 +1,6 @@
 import { readPsd, type Layer } from 'ag-psd';
 import type { EnterDirection, FlyerLayer, LayerRole } from '../types';
+import { isMobileLiteMode } from '../isLiteMode';
 
 export interface BrowserPsdResult {
   name: string;
@@ -185,7 +186,9 @@ export const parsePsdInBrowser = async (
 
   const W = psd.width;
   const H = psd.height;
-  const targetW = Math.min(1080, W);
+  // Em celulares, 720px reduz o uso de RAM em ~56% e evita travamento/fechamento da aba
+  const maxDim = isMobileLiteMode() ? 720 : 1080;
+  const targetW = Math.min(maxDim, W);
   const scale = targetW / Math.max(1, W);
   const targetH = Math.round(H * scale);
 
@@ -266,6 +269,13 @@ export const parsePsdInBrowser = async (
     }
 
     const src = await canvasToBlobUrl(c);
+    // Libera imediatamente a memória de GPU/RAM do canvas temporário
+    c.width = 0;
+    c.height = 0;
+    if (lyr.canvas) {
+      lyr.canvas.width = 0;
+      lyr.canvas.height = 0;
+    }
     const enterFrom: EnterDirection =
       (lyr.top ?? 0) < H * 0.25
         ? 'top'
@@ -294,6 +304,12 @@ export const parsePsdInBrowser = async (
   }
 
   const originalSrc = await canvasToBlobUrl(origCanvas);
+  origCanvas.width = 0;
+  origCanvas.height = 0;
+  if (psd.canvas) {
+    psd.canvas.width = 0;
+    psd.canvas.height = 0;
+  }
 
   return {
     name: file.name.replace(/\.psd$/i, ''),

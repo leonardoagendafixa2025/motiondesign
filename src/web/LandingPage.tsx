@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
 import {
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { FlyerComposition } from '../FlyerComposition';
+import { isMobileLiteMode } from '../isLiteMode';
 import type { FlyerConfig } from '../types';
 
 interface LandingPageProps {
@@ -46,10 +47,10 @@ const RevealSection: React.FC<{
   return (
     <div
       ref={ref}
-      className={`transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         visible
-          ? 'opacity-100 translate-y-0 blur-0'
-          : 'opacity-0 translate-y-10 blur-sm'
+          ? 'opacity-100 translate-y-0'
+          : 'opacity-0 translate-y-8'
       } ${className}`}
     >
       {children}
@@ -92,9 +93,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   demoConfig,
   onOpenAdmin,
 }) => {
+  const liteMode = useMemo(() => isMobileLiteMode(), []);
   const [mouse, setMouse] = useState({ x: 50, y: 28 });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (liteMode) return;
     const rect = e.currentTarget.getBoundingClientRect();
     setMouse({
       x: ((e.clientX - rect.left) / rect.width) * 100,
@@ -107,24 +110,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       onMouseMove={handleMouseMove}
       className="relative min-h-screen bg-[#060608] text-white overflow-x-hidden"
     >
-      {/* Luz que segue o mouse discretamente */}
-      <div
-        className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
-        style={{
-          background: `radial-gradient(620px circle at ${mouse.x}% ${mouse.y}%, rgba(249, 115, 22, 0.11), transparent 60%)`,
-        }}
-      />
+      {/* Luz que segue o mouse discretamente (somente desktop) */}
+      {!liteMode && (
+        <div
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
+          style={{
+            background: `radial-gradient(620px circle at ${mouse.x}% ${mouse.y}%, rgba(249, 115, 22, 0.11), transparent 60%)`,
+          }}
+        />
+      )}
 
-      {/* Auroras em movimento */}
+      {/* Auroras em gradiente puro (zero blur de GPU — 100% fluido no celular!) */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="orb-a absolute -top-32 -left-24 w-[520px] h-[520px] rounded-full bg-orange-600/20 blur-[130px]" />
-        <div className="orb-b absolute top-[35%] -right-32 w-[560px] h-[560px] rounded-full bg-rose-600/15 blur-[140px]" />
-        <div className="orb-c absolute -bottom-32 left-[30%] w-[480px] h-[480px] rounded-full bg-amber-500/10 blur-[130px]" />
-        <div className="cinema-grain absolute inset-0 opacity-60" />
+        <div
+          className="orb-a absolute -top-44 -left-40 w-[680px] h-[680px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(234,88,12,0.22) 0%, rgba(234,88,12,0.06) 40%, transparent 70%)',
+          }}
+        />
+        <div
+          className="orb-b absolute top-[30%] -right-44 w-[700px] h-[700px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(225,29,72,0.16) 0%, rgba(225,29,72,0.04) 40%, transparent 70%)',
+          }}
+        />
+        <div
+          className="orb-c absolute -bottom-44 left-[20%] w-[640px] h-[640px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(245,158,11,0.12) 0%, rgba(245,158,11,0.03) 40%, transparent 70%)',
+          }}
+        />
+        {!liteMode && <div className="cinema-grain absolute inset-0 opacity-60" />}
       </div>
 
       {/* Topo translúcido */}
-      <header className="sticky top-0 z-40 bg-[#060608]/70 backdrop-blur-xl border-b border-white/[0.06]">
+      <header className="sticky top-0 z-40 bg-[#060608]/90 sm:bg-[#060608]/70 sm:backdrop-blur-xl border-b border-white/[0.06]">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <img
@@ -242,12 +265,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       durationInFrames={Math.round(
                         demoConfig.durationInSeconds * demoConfig.fps
                       )}
+                      initialFrame={
+                        liteMode
+                          ? Math.round(
+                              demoConfig.durationInSeconds * demoConfig.fps * 0.92
+                            )
+                          : 0
+                      }
                       fps={demoConfig.fps}
                       compositionWidth={demoConfig.width}
                       compositionHeight={demoConfig.height}
                       style={{ width: '100%', height: '100%' }}
                       controls
-                      autoPlay
+                      autoPlay={!liteMode}
                       loop
                       acknowledgeRemotionLicense
                     />
@@ -311,7 +341,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               return (
                 <div
                   key={card.step}
-                  className="group relative rounded-3xl p-8 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl hover:bg-white/[0.055] hover:border-orange-500/40 hover:-translate-y-1.5 transition-all duration-300"
+                  className="group relative rounded-3xl p-8 bg-[#0e0e14]/90 border border-white/[0.08] sm:backdrop-blur-md hover:bg-white/[0.055] hover:border-orange-500/40 hover:-translate-y-1.5 transition-all duration-300"
                 >
                   <div className="flex items-center justify-between mb-6">
                     <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500/20 to-rose-500/20 border border-orange-400/25 flex items-center justify-center text-orange-400 group-hover:scale-110 transition-transform duration-300">
@@ -391,7 +421,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {MOMENTS.map((m) => (
               <div
                 key={m.num}
-                className={`rounded-3xl p-8 bg-gradient-to-br ${m.glow} border border-white/[0.1] backdrop-blur-xl`}
+                className={`rounded-3xl p-8 bg-gradient-to-br ${m.glow} border border-white/[0.1]`}
               >
                 <span className="font-display text-sm font-bold text-orange-300 tracking-widest">
                   PARTE {m.num}
@@ -408,7 +438,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           {/* CTA Final */}
           <div className="relative mt-20 rounded-[36px] p-10 sm:p-14 overflow-hidden border border-orange-500/30 bg-gradient-to-br from-orange-600/20 via-[#120b08] to-rose-600/20 text-center">
-            <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[500px] h-[250px] bg-orange-500/30 blur-[100px] rounded-full" />
+            <div
+              className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[560px] h-[300px] rounded-full"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(249,115,22,0.32) 0%, rgba(249,115,22,0.06) 45%, transparent 72%)',
+              }}
+            />
             <div className="relative space-y-5 max-w-2xl mx-auto">
               <h2 className="font-display text-3xl sm:text-5xl font-bold tracking-tight">
                 Chega de postar flyer parado.

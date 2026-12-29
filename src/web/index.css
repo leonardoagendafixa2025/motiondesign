@@ -41,17 +41,15 @@
 .orb-b { animation: floatOrbB 19s ease-in-out infinite; }
 .orb-c { animation: floatOrbC 22s ease-in-out infinite; }
 
-/* Entrada cinematográfica rápida e nítida */
+/* Entrada cinematográfica rápida e nítida (sem filter blur pesado) */
 @keyframes riseBlur {
   0% {
     opacity: 0;
     transform: translate3d(0, 16px, 0) scale(0.99);
-    filter: blur(4px);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-    filter: blur(0);
   }
 }
 
@@ -87,6 +85,19 @@
   display: flex;
   width: max-content;
   animation: marquee 28s linear infinite;
+}
+
+/* Modo leve automático em celulares / telas touch para zerar travamentos */
+@media (max-width: 767px), (pointer: coarse) {
+  .orb-a,
+  .orb-b,
+  .orb-c,
+  .float-slow,
+  .float-badge-1,
+  .float-badge-2,
+  .glow-ring {
+    animation: none !important;
+  }
 }
 
 /* Scrollbar escura discreta */

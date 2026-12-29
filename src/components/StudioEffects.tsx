@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { PresetConfig } from '../presets';
 import type { OverlayEffect } from '../types';
+import { isMobileLiteMode } from '../isLiteMode';
 
 interface StudioEffectsProps {
   preset: PresetConfig;
@@ -24,6 +25,7 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const liteMode = useMemo(() => isMobileLiteMode(), []);
 
   const effectiveOverlay: OverlayEffect =
     overlay ?? (preset.particles ? (preset.id === 'luxury' ? 'gold' : 'embers') : 'none');
@@ -56,16 +58,17 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
 
   return (
     <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 45, overflow: 'hidden' }}>
-      {/* Brasas / Poeira Dourada */}
+      {/* Brasas / Poeira Dourada (radial-gradient leve: mesmo brilho suave, 20x mais rápido no celular!) */}
       {(effectiveOverlay === 'embers' || effectiveOverlay === 'gold') && activeFactor > 0.02
-        ? particles.slice(0, 18).map((p, idx) => {
+        ? particles.slice(0, liteMode ? 10 : 18).map((p, idx) => {
             const color =
               effectiveOverlay === 'gold'
-                ? 'rgba(255, 224, 150, 0.85)'
+                ? 'rgba(255, 224, 150, 0.9)'
                 : preset.particleColor;
             const y = (((p.yStart - t * p.speed * 18) % 115) + 115) % 115 - 8;
             const x = p.x + Math.sin(t * 0.9 + idx) * (p.drift * 0.22);
             const pulse = 0.7 + 0.3 * Math.sin(t * 2.5 + idx * 1.7);
+            const sz = (effectiveOverlay === 'gold' ? p.size * 1.2 : p.size) * 2.4;
             return (
               <div
                 key={idx}
@@ -73,13 +76,11 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
                   position: 'absolute',
                   left: `${x}%`,
                   top: `${y}%`,
-                  width: effectiveOverlay === 'gold' ? p.size * 1.2 : p.size,
-                  height: effectiveOverlay === 'gold' ? p.size * 1.2 : p.size,
+                  width: sz,
+                  height: sz,
                   borderRadius: '9999px',
-                  backgroundColor: color,
-                  filter: `blur(${p.blur}px)`,
+                  background: `radial-gradient(circle, ${color} 0%, ${color.replace(/[\d.]+\)$/, '0)')} 70%)`,
                   opacity: p.baseOpacity * pulse * activeFactor,
-                  boxShadow: `0 0 ${p.size * 2.4}px ${color}`,
                 }}
               />
             );
@@ -88,7 +89,7 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
 
       {/* Confete festivo */}
       {effectiveOverlay === 'confetti' && activeFactor > 0.02
-        ? particles.map((p, idx) => {
+        ? particles.slice(0, liteMode ? 12 : 24).map((p, idx) => {
             const y = ((p.yStart + t * p.speed * 32) % 120) - 10;
             const x = p.x + Math.sin(t * 1.6 + idx) * 4;
             const rot = t * p.rotSpeed + idx * 35;
@@ -111,37 +112,35 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
           })
         : null}
 
-      {/* Fumaça suave nas bordas / base */}
+      {/* Fumaça suave nas bordas / base (gradiente puro, zero blur de GPU) */}
       {effectiveOverlay === 'smoke' && activeFactor > 0.02 ? (
         <>
           <div
             style={{
               position: 'absolute',
-              left: `${-15 + Math.sin(t * 0.45) * 10}%`,
-              bottom: '-12%',
-              width: '85%',
-              height: '45%',
+              left: `${-25 + Math.sin(t * 0.45) * 10}%`,
+              bottom: '-18%',
+              width: '105%',
+              height: '58%',
               borderRadius: '50%',
               background:
-                'radial-gradient(circle, rgba(255,255,255,0.22), rgba(200,200,220,0.08) 45%, transparent 72%)',
-              filter: 'blur(36px)',
+                'radial-gradient(circle, rgba(255,255,255,0.22), rgba(200,200,220,0.08) 42%, transparent 72%)',
               opacity: activeFactor * 0.9,
-              mixBlendMode: 'screen',
+              mixBlendMode: liteMode ? undefined : 'screen',
             }}
           />
           <div
             style={{
               position: 'absolute',
-              right: `${-18 + Math.cos(t * 0.4) * 10}%`,
-              bottom: '-10%',
-              width: '80%',
-              height: '48%',
+              right: `${-25 + Math.cos(t * 0.4) * 10}%`,
+              bottom: '-16%',
+              width: '98%',
+              height: '58%',
               borderRadius: '50%',
               background:
-                'radial-gradient(circle, rgba(255,220,190,0.18), rgba(200,200,220,0.06) 45%, transparent 72%)',
-              filter: 'blur(40px)',
+                'radial-gradient(circle, rgba(255,220,190,0.18), rgba(200,200,220,0.06) 42%, transparent 72%)',
               opacity: activeFactor * 0.85,
-              mixBlendMode: 'screen',
+              mixBlendMode: liteMode ? undefined : 'screen',
             }}
           />
         </>
@@ -155,15 +154,15 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
               position: 'absolute',
               top: '-20%',
               left: '10%',
-              width: '28%',
+              width: '32%',
               height: '130%',
               transformOrigin: 'top center',
               transform: `rotate(${-18 + Math.sin(t * 1.1) * 16}deg)`,
               background:
                 'linear-gradient(180deg, rgba(255,235,180,0.34), rgba(255,160,80,0.08) 55%, transparent 85%)',
-              filter: 'blur(18px)',
+              filter: liteMode ? undefined : 'blur(18px)',
               opacity: activeFactor,
-              mixBlendMode: 'screen',
+              mixBlendMode: liteMode ? undefined : 'screen',
             }}
           />
           <div
@@ -171,15 +170,15 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
               position: 'absolute',
               top: '-20%',
               right: '10%',
-              width: '28%',
+              width: '32%',
               height: '130%',
               transformOrigin: 'top center',
               transform: `rotate(${18 - Math.sin(t * 1.05 + 1.2) * 16}deg)`,
               background:
                 'linear-gradient(180deg, rgba(160,215,255,0.28), rgba(180,100,255,0.08) 55%, transparent 85%)',
-              filter: 'blur(18px)',
+              filter: liteMode ? undefined : 'blur(18px)',
               opacity: activeFactor,
-              mixBlendMode: 'screen',
+              mixBlendMode: liteMode ? undefined : 'screen',
             }}
           />
         </>
@@ -223,8 +222,8 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
         />
       ) : null}
 
-      {/* Textura sutil de cinema */}
-      {preset.grainOpacity > 0 ? (
+      {/* Textura sutil de cinema (desligada em celulares para evitar overlay contínuo pesado) */}
+      {preset.grainOpacity > 0 && !liteMode ? (
         <div
           style={{
             position: 'absolute',

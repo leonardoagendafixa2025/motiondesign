@@ -719,12 +719,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   return (
     <div className="min-h-screen bg-[#060608] text-white flex flex-col">
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="orb-a absolute -top-40 right-0 w-[460px] h-[460px] rounded-full bg-orange-600/12 blur-[130px]" />
-        <div className="orb-b absolute bottom-0 -left-32 w-[460px] h-[460px] rounded-full bg-rose-600/10 blur-[130px]" />
+        <div
+          className="orb-a absolute -top-48 -right-24 w-[620px] h-[620px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(234,88,12,0.14) 0%, rgba(234,88,12,0.03) 42%, transparent 70%)',
+          }}
+        />
+        <div
+          className="orb-b absolute -bottom-24 -left-40 w-[620px] h-[620px] rounded-full"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(225,29,72,0.12) 0%, rgba(225,29,72,0.03) 42%, transparent 70%)',
+          }}
+        />
       </div>
 
       {/* Header */}
-      <header className="relative z-40 h-16 bg-[#060608]/80 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-6 flex items-center justify-between gap-4">
+      <header className="relative z-40 h-16 bg-[#060608]/95 sm:bg-[#060608]/80 sm:backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onBackHome}
@@ -997,7 +1009,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {/* ABA 1: ARTE (Uploads + Partes + Muse) */}
           {editorTab === 'arte' && (
             <div className="space-y-4">
-              <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-3">
+              <div className="rounded-3xl p-5 bg-[#0d0d13]/95 border border-white/[0.08] space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-sm font-bold text-white">
                     Enviar seu flyer
@@ -1059,7 +1071,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </p>
               </div>
 
-              <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl">
+              <div className="rounded-3xl p-5 bg-[#0d0d13]/95 border border-white/[0.08]">
                 <h2 className="font-display text-sm font-bold text-white flex items-center gap-2 mb-3">
                   <Layers className="w-4 h-4 text-orange-400" />
                   <span>Partes do flyer ({config.layers.length})</span>
@@ -1246,7 +1258,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
           {/* ABA 2: ESTILO (Presets + Overlays + Câmera) */}
           {editorTab === 'estilo' && (
-            <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-6">
+            <div className="rounded-3xl p-5 bg-[#0d0d13]/95 border border-white/[0.08] space-y-6">
               <div className="space-y-2">
                 <label className="text-xs font-bold text-zinc-300">
                   Estilo da animação
@@ -1330,7 +1342,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
           {/* ABA 3: MÚSICA (Galeria + Upload + Volume) */}
           {editorTab === 'musica' && (
-            <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-4">
+            <div className="rounded-3xl p-5 bg-[#0d0d13]/95 border border-white/[0.08] space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-sm font-bold text-white flex items-center gap-2">
                   <Music className="w-4 h-4 text-orange-400" />
@@ -1459,7 +1471,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
           {/* ABA 4: AJUSTES (Nome, Formato, Enquadramento, Duração, Ritmo) */}
           {editorTab === 'ajustes' && (
-            <div className="rounded-3xl p-5 bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl space-y-5">
+            <div className="rounded-3xl p-5 bg-[#0d0d13]/95 border border-white/[0.08] space-y-5">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-zinc-300">Nome do vídeo</label>
                 <input
@@ -1737,7 +1749,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
       {/* Modal de Cadastro/Login rápido após o 1º vídeo grátis (sem confirmação por e-mail!) */}
       {authModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 sm:bg-black/75 sm:backdrop-blur-md p-4">
           <div className="relative w-full max-w-md rounded-[32px] p-7 bg-[#0f0f15] border border-white/15 shadow-[0_30px_100px_rgba(0,0,0,0.8)] space-y-5">
             <button
               onClick={() => setAuthModalOpen(false)}
@@ -1910,7 +1922,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
       {/* Modal de Pacotes (1, 5, 10 vídeos) e Saldo Livre via InfinitePay */}
       {payModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 sm:bg-black/80 sm:backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
           <div className="relative w-full max-w-lg my-auto rounded-[28px] p-5 sm:p-7 bg-[#0f0f15] border border-white/15 shadow-[0_30px_100px_rgba(0,0,0,0.85)] space-y-4">
             <button
               onClick={() => setPayModalOpen(false)}

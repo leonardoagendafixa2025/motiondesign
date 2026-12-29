@@ -1,6 +1,7 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { computeTimeline, getLayersByRole } from '../timeline';
 import { getPreset } from '../presets';
+import { isMobileLiteMode } from '../isLiteMode';
 import type { FlyerConfig, FlyerLayer } from '../types';
 
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -384,15 +385,16 @@ export const renderVideoInBrowser = async (
         error: () => {},
       });
 
+      const liteMode = isMobileLiteMode();
       videoEncoder.configure({
         codec: 'avc1.42002a',
         width: W,
         height: H,
-        bitrate: 6_000_000,
+        bitrate: liteMode ? 4_000_000 : 6_000_000,
         framerate: fps,
       });
 
-      // Codifica quadros de vídeo frame a frame (zero travamento!)
+      // Codifica quadros de vídeo frame a frame (cede o navegador a cada 2 quadros para não travar celular!)
       for (let f = 0; f < totalFrames; f++) {
         drawFrame(f);
         const vf = new VideoFrame(canvas, {
@@ -402,7 +404,7 @@ export const renderVideoInBrowser = async (
         videoEncoder.encode(vf, { keyFrame: f % 60 === 0 });
         vf.close();
 
-        if (f % 4 === 0) {
+        if (f % 2 === 0) {
           onProgress?.(Math.min(88, Math.round((f / totalFrames) * 88)));
           await new Promise((r) => setTimeout(r, 0));
         }
@@ -435,6 +437,7 @@ export const renderVideoInBrowser = async (
           Math.floor((durationSec - (config.audio.fadeOutSec ?? 1.2)) * sampleRate)
         );
 
+        let chunkCount = 0;
         for (let offset = 0; offset < totalSamples; offset += chunkSize) {
           const len = Math.min(chunkSize, totalSamples - offset);
           const planar = new Float32Array(len * numChannels);
@@ -461,12 +464,18 @@ export const renderVideoInBrowser = async (
           });
           audioEncoder.encode(ad);
           ad.close();
+          chunkCount++;
+          if (chunkCount % 16 === 0) {
+            await new Promise((r) => setTimeout(r, 0));
+          }
         }
         await audioEncoder.flush();
         audioEncoder.close();
       }
 
       muxer.finalize();
+      canvas.width = 0;
+      canvas.height = 0;
       onProgress?.(100);
       const blob = new Blob([target.buffer], { type: 'video/mp4' });
       return { blob, filename: `${safeName}.mp4` };
@@ -516,6 +525,8 @@ export const renderVideoInBrowser = async (
   });
   recorder.stop();
   const blob = await donePromise;
+  canvas.width = 0;
+  canvas.height = 0;
   onProgress?.(100);
   return { blob, filename: `${safeName}.${ext}` };
 };

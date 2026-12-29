@@ -16,6 +16,7 @@ import { getPreset } from './presets';
 import { LayerRenderer } from './components/LayerRenderer';
 import { BlocksReveal } from './components/BlocksReveal';
 import { StudioEffects } from './components/StudioEffects';
+import { isMobileLiteMode } from './isLiteMode';
 
 /**
  * Calcula um pulso suave (0 -> 1 -> 0) sempre que o frame passa perto de uma batida da música.
@@ -45,6 +46,7 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const preset = useMemo(() => getPreset(config.preset), [config.preset]);
+  const liteMode = useMemo(() => isMobileLiteMode(), []);
 
   const visibleLayers = useMemo(
     () => config.layers.filter((l) => l.visible !== false),
@@ -378,12 +380,14 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
   );
 
   const isHolding = frame >= timeline.holdOriginal.startFrame;
+  const useMotionBlur =
+    Boolean(config.motionBlur.enabled) && !isHolding && !liteMode;
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#000', overflow: 'hidden' }}>
-      {config.motionBlur.enabled && !isHolding ? (
+      {useMotionBlur ? (
         <CameraMotionBlur
-          samples={config.motionBlur.samples}
+          samples={Math.min(3, config.motionBlur.samples || 2)}
           shutterAngle={config.motionBlur.shutterAngle}
         >
           {sceneContent}

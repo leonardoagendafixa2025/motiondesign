@@ -12,6 +12,7 @@ import type { FlyerLayer } from '../types';
 import type { PhaseRange } from '../timeline';
 import type { PresetConfig } from '../presets';
 import { snapToBeat } from '../timeline';
+import { isMobileLiteMode } from '../isLiteMode';
 
 interface LayerRendererProps {
   layer: FlyerLayer;
@@ -65,6 +66,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const liteMode = isMobileLiteMode();
 
   const boxStyle: React.CSSProperties = {
     position: 'absolute',
@@ -76,7 +78,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    willChange: 'transform, opacity, filter',
+    willChange: liteMode ? undefined : 'transform, opacity',
   };
 
   const imgStyle: React.CSSProperties = {
@@ -112,11 +114,13 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
-    const blur = interpolate(frame, [0, Math.round(fps * 0.6)], [preset.entryBlur, 0], {
-      easing: Easing.out(Easing.cubic),
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
+    const blur = liteMode
+      ? 0
+      : interpolate(frame, [0, Math.round(fps * 0.6)], [preset.entryBlur, 0], {
+          easing: Easing.out(Easing.cubic),
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
 
     return (
       <div
@@ -182,7 +186,7 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     if (layer.enterEffect === 'zoom') sc = localFrame < 0 ? 0 : interpolate(spr, [0, 1], [0.4, 1]);
     if (layer.enterEffect === 'spring') sc = localFrame < 0 ? 0 : Math.min(1.13, spr);
     const bl =
-      layer.enterEffect === 'fade'
+      liteMode || layer.enterEffect === 'fade'
         ? 0
         : interpolate(localFrame, [0, 10], [8, 0], {
             extrapolateLeft: 'clamp',
@@ -263,11 +267,13 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
       localFrame > enterDur && preset.id !== 'clean'
         ? Math.sin((frame + indexInRole * 11) / (fps * 1.15)) * (4 + (indexInRole % 2) * 2) * settle
         : 0;
-    const blur = interpolate(localFrame, [0, Math.min(12, enterDur)], [preset.entryBlur, 0], {
-      easing: Easing.out(Easing.cubic),
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
+    const blur = liteMode
+      ? 0
+      : interpolate(localFrame, [0, Math.min(12, enterDur)], [preset.entryBlur, 0], {
+          easing: Easing.out(Easing.cubic),
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
     const opacity = interpolate(localFrame, [0, Math.min(10, enterDur)], [0, maxOpacity], {
       easing: Easing.out(Easing.quad),
       extrapolateLeft: 'clamp',
@@ -305,11 +311,13 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
             extrapolateLeft: 'clamp',
             extrapolateRight: 'clamp',
           });
-    const blur = interpolate(localFrame, [0, 8], [preset.entryBlur + 2, 0], {
-      easing: Easing.out(Easing.cubic),
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
+    const blur = liteMode
+      ? 0
+      : interpolate(localFrame, [0, 8], [preset.entryBlur + 2, 0], {
+          easing: Easing.out(Easing.cubic),
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
     const opacity = interpolate(localFrame, [0, 5], [0, maxOpacity], {
       easing: Easing.out(Easing.cubic),
       extrapolateLeft: 'clamp',
@@ -359,11 +367,13 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
   const tx = interpolate(spr, [0, 1], [sideBias, 0]);
   const ty = interpolate(spr, [0, 1], [40, 0]);
   const scale = interpolate(spr, [0, 1], [preset.id === 'clean' ? 0.96 : 0.92, 1.0]);
-  const blur = interpolate(localFrame, [0, 10], [Math.max(0, preset.entryBlur - 4), 0], {
-    easing: Easing.out(Easing.cubic),
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const blur = liteMode
+    ? 0
+    : interpolate(localFrame, [0, 10], [Math.max(0, preset.entryBlur - 4), 0], {
+        easing: Easing.out(Easing.cubic),
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
   const opacity = interpolate(localFrame, [0, 9], [0, maxOpacity], {
     easing: Easing.out(Easing.cubic),
     extrapolateLeft: 'clamp',
