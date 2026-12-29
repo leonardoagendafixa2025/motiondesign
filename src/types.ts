@@ -1,6 +1,6 @@
 export type LayerRole = 'background' | 'ornament' | 'hero' | 'title' | 'info';
 
-export type AnimationPreset = 'impact' | 'beat' | 'luxury' | 'clean';
+export type AnimationPreset = 'impact' | 'beat' | 'luxury' | 'editorial' | 'clean';
 
 export type OverlayEffect =
   | 'none'
@@ -108,6 +108,8 @@ export interface FlyerConfig {
   overlay?: OverlayEffect;
   /** Movimento de câmera pronto em 1 clique */
   cameraMode?: CameraMode;
+  /** Efeitos sonoros curtos nos cortes (whoosh, impacto e pop). Padrão: true */
+  sfxEnabled?: boolean;
   /** Lista de camadas em PNG exportadas do flyer */
   layers: FlyerLayer[];
   /** Porcentagens padrão da linha do tempo (0 a 100) */

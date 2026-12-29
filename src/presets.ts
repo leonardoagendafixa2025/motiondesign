@@ -29,6 +29,8 @@ export interface PresetConfig {
   heroScaleFrom: number;
   /** Atraso entre vários heróis/lutadores em segundos */
   heroStaggerSec: number;
+  /** Marcas de registro e grade fina estilo pôster editorial suíço */
+  editorialMarks?: boolean;
 }
 
 export const ANIMATION_PRESETS: Record<AnimationPreset, PresetConfig> = {
@@ -91,6 +93,27 @@ export const ANIMATION_PRESETS: Record<AnimationPreset, PresetConfig> = {
     bgZoomFrom: 1.1,
     heroScaleFrom: 0.94,
     heroStaggerSec: 0.18,
+  },
+  editorial: {
+    id: 'editorial',
+    label: 'Editorial / Pôster',
+    tagline: 'Corte seco de revista e zero travamento',
+    titleSpring: { damping: 20, stiffness: 210, mass: 0.75 },
+    shakeAmp: 0,
+    punchScale: 1.015,
+    titleFlash: 0.06,
+    beatPulseScale: 0.01,
+    beatPulseGlow: 0.04,
+    vignette: 0.14,
+    particles: false,
+    particleColor: 'rgba(255,255,255,0.45)',
+    grainOpacity: 0,
+    sweepOpacity: 0.18,
+    entryBlur: 0,
+    bgZoomFrom: 1.05,
+    heroScaleFrom: 0.96,
+    heroStaggerSec: 0.09,
+    editorialMarks: true,
   },
   clean: {
     id: 'clean',

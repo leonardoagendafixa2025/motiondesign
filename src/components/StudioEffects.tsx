@@ -222,6 +222,57 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
         />
       ) : null}
 
+      {/* Marcas de registro e grade fina (estilo pôster editorial suíço — zero blur!) */}
+      {preset.editorialMarks && activeFactor > 0.02 ? (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            opacity: activeFactor * 0.72,
+            pointerEvents: 'none',
+          }}
+        >
+          {/* Linhas verticais finas de grade */}
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: '7.7%',
+              width: 1,
+              backgroundColor: 'rgba(255,255,255,0.28)',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              right: '7.7%',
+              width: 1,
+              backgroundColor: 'rgba(255,255,255,0.28)',
+            }}
+          />
+          {/* Cantos / marcas de corte */}
+          {[
+            { top: '4%', left: '4%', borderTop: '2px solid rgba(255,255,255,0.75)', borderLeft: '2px solid rgba(255,255,255,0.75)' },
+            { top: '4%', right: '4%', borderTop: '2px solid rgba(255,255,255,0.75)', borderRight: '2px solid rgba(255,255,255,0.75)' },
+            { bottom: '4%', left: '4%', borderBottom: '2px solid rgba(255,255,255,0.75)', borderLeft: '2px solid rgba(255,255,255,0.75)' },
+            { bottom: '4%', right: '4%', borderBottom: '2px solid rgba(255,255,255,0.75)', borderRight: '2px solid rgba(255,255,255,0.75)' },
+          ].map((pos, idx) => (
+            <div
+              key={idx}
+              style={{
+                position: 'absolute',
+                width: 22,
+                height: 22,
+                ...pos,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+
       {/* Textura sutil de cinema (desligada em celulares para evitar overlay contínuo pesado) */}
       {preset.grainOpacity > 0 && !liteMode ? (
         <div

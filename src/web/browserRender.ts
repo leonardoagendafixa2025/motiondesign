@@ -315,6 +315,38 @@ export const renderVideoInBrowser = async (
       ctx.fillRect(0, 0, W, H);
     }
 
+    // Marcas de registro e grade fina (preset Editorial / Pôster)
+    if (preset.editorialMarks && activeFactor > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = activeFactor * 0.72;
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 2;
+      const gx = W * 0.077;
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, H);
+      ctx.moveTo(W - gx, 0);
+      ctx.lineTo(W - gx, H);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 4;
+      const mx = W * 0.04;
+      const my = H * 0.04;
+      const arm = Math.round(W * 0.036);
+      ctx.beginPath();
+      // topo esquerdo
+      ctx.moveTo(mx + arm, my); ctx.lineTo(mx, my); ctx.lineTo(mx, my + arm);
+      // topo direito
+      ctx.moveTo(W - mx - arm, my); ctx.lineTo(W - mx, my); ctx.lineTo(W - mx, my + arm);
+      // base esquerda
+      ctx.moveTo(mx + arm, H - my); ctx.lineTo(mx, H - my); ctx.lineTo(mx, H - my - arm);
+      // base direita
+      ctx.moveTo(W - mx - arm, H - my); ctx.lineTo(W - mx, H - my); ctx.lineTo(W - mx, H - my - arm);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.restore();
 
     // Crossfade suave para original.png parado no final
@@ -343,23 +375,94 @@ export const renderVideoInBrowser = async (
   if (hasWebCodecs) {
     try {
       const target = new ArrayBufferTarget();
+      const sfxEnabled = config.sfxEnabled !== false;
       const canAudio =
-        Boolean(config.audio.src) && typeof AudioEncoder !== 'undefined';
+        (Boolean(config.audio.src) || sfxEnabled) &&
+        typeof AudioEncoder !== 'undefined';
       let audioBuffer: AudioBuffer | null = null;
       let sampleRate = 48000;
       let numChannels = 2;
 
-      if (canAudio && config.audio.src) {
+      if (canAudio) {
+        const tmpCtx = new AudioContext();
         try {
-          const resp = await fetch(config.audio.src);
-          const ab = await resp.arrayBuffer();
-          const tmpCtx = new AudioContext();
-          audioBuffer = await tmpCtx.decodeAudioData(ab);
-          sampleRate = audioBuffer.sampleRate;
-          numChannels = Math.min(2, audioBuffer.numberOfChannels);
-          await tmpCtx.close();
+          if (config.audio.src) {
+            const resp = await fetch(config.audio.src);
+            const ab = await resp.arrayBuffer();
+            audioBuffer = await tmpCtx.decodeAudioData(ab);
+            sampleRate = audioBuffer.sampleRate;
+            numChannels = Math.min(2, audioBuffer.numberOfChannels);
+          }
+
+          // Mixa SFX leves (whoosh / punch / pop) diretamente no áudio final do MP4
+          if (sfxEnabled) {
+            const totalSamples = Math.floor(durationSec * sampleRate);
+            const baseCh: Float32Array<ArrayBuffer>[] = [];
+            for (let ch = 0; ch < numChannels; ch++) {
+              const arr = new Float32Array(totalSamples);
+              if (audioBuffer) {
+                const srcCh = audioBuffer.getChannelData(
+                  Math.min(ch, audioBuffer.numberOfChannels - 1)
+                );
+                const baseVol = config.audio.volume ?? 0.85;
+                const fadeStart = Math.max(
+                  0,
+                  Math.floor((durationSec - (config.audio.fadeOutSec ?? 1.2)) * sampleRate)
+                );
+                const copyLen = Math.min(totalSamples, srcCh.length);
+                for (let i = 0; i < copyLen; i++) {
+                  let vol = baseVol;
+                  if (i > fadeStart) {
+                    vol =
+                      baseVol *
+                      Math.max(0, 1 - (i - fadeStart) / Math.max(1, totalSamples - fadeStart));
+                  }
+                  arr[i] = srcCh[i] * vol;
+                }
+              }
+              baseCh.push(arr);
+            }
+
+            const cues: Array<{ src: string; frame: number; vol: number }> = [];
+            if (!timeline.useBlocksMode && timeline.hasRole.hero) {
+              cues.push({ src: '/sfx/whoosh.wav', frame: Math.max(0, timeline.hero.startFrame - 3), vol: 0.28 });
+            }
+            if (!timeline.useBlocksMode && timeline.hasRole.title) {
+              cues.push({ src: '/sfx/punch.wav', frame: Math.max(0, timeline.title.startFrame + 3), vol: 0.34 });
+            }
+            cues.push({ src: '/sfx/pop.wav', frame: Math.max(0, timeline.assemble.startFrame), vol: 0.24 });
+
+            for (const cue of cues) {
+              try {
+                const sRes = await fetch(cue.src);
+                const sBuf = await tmpCtx.decodeAudioData(await sRes.arrayBuffer());
+                const sData = sBuf.getChannelData(0);
+                const startSample = Math.floor((cue.frame / fps) * sampleRate);
+                const ratio = sBuf.sampleRate / sampleRate;
+                const maxOut = Math.floor(sData.length / ratio);
+                for (let i = 0; i < maxOut; i++) {
+                  const dstIdx = startSample + i;
+                  if (dstIdx >= totalSamples) break;
+                  const val = (sData[Math.floor(i * ratio)] || 0) * cue.vol;
+                  for (let ch = 0; ch < numChannels; ch++) {
+                    baseCh[ch][dstIdx] = Math.max(-0.98, Math.min(0.98, baseCh[ch][dstIdx] + val));
+                  }
+                }
+              } catch {
+                // ignore missing sfx
+              }
+            }
+
+            const mixed = tmpCtx.createBuffer(numChannels, totalSamples, sampleRate);
+            for (let ch = 0; ch < numChannels; ch++) {
+              mixed.copyToChannel(baseCh[ch], ch);
+            }
+            audioBuffer = mixed;
+          }
         } catch {
           audioBuffer = null;
+        } finally {
+          await tmpCtx.close().catch(() => {});
         }
       }
 
@@ -431,7 +534,7 @@ export const renderVideoInBrowser = async (
           Math.floor(durationSec * sampleRate)
         );
         const chunkSize = 1024;
-        const baseVol = config.audio.volume ?? 0.85;
+        const baseVol = sfxEnabled ? 1.0 : config.audio.volume ?? 0.85;
         const fadeStartSample = Math.max(
           0,
           Math.floor((durationSec - (config.audio.fadeOutSec ?? 1.2)) * sampleRate)
@@ -446,7 +549,7 @@ export const renderVideoInBrowser = async (
             for (let i = 0; i < len; i++) {
               const sIdx = offset + i;
               let vol = baseVol;
-              if (sIdx > fadeStartSample) {
+              if (!sfxEnabled && sIdx > fadeStartSample) {
                 vol =
                   baseVol *
                   Math.max(0, 1 - (sIdx - fadeStartSample) / Math.max(1, totalSamples - fadeStartSample));

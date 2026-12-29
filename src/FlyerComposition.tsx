@@ -4,6 +4,7 @@ import {
   Audio,
   Easing,
   Img,
+  Sequence,
   interpolate,
   useCurrentFrame,
   useVideoConfig,
@@ -420,6 +421,25 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
           startFrom={Math.round((config.audio.startFromSec ?? 0) * fps)}
           volume={audioVolume}
         />
+      ) : null}
+
+      {/* Efeitos sonoros leves sincronizados nos cortes (somente desktop / CLI; no export MP4 entram mixados) */}
+      {config.sfxEnabled !== false && !liteMode ? (
+        <>
+          {!timeline.useBlocksMode && timeline.hasRole.hero ? (
+            <Sequence from={Math.max(0, timeline.hero.startFrame - 3)}>
+              <Audio src={resolveAssetSrc('/sfx/whoosh.wav')} volume={0.28} />
+            </Sequence>
+          ) : null}
+          {!timeline.useBlocksMode && timeline.hasRole.title ? (
+            <Sequence from={Math.max(0, timeline.title.startFrame + 3)}>
+              <Audio src={resolveAssetSrc('/sfx/punch.wav')} volume={0.34} />
+            </Sequence>
+          ) : null}
+          <Sequence from={Math.max(0, timeline.assemble.startFrame)}>
+            <Audio src={resolveAssetSrc('/sfx/pop.wav')} volume={0.24} />
+          </Sequence>
+        </>
       ) : null}
     </AbsoluteFill>
   );

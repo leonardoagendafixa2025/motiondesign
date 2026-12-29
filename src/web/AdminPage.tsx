@@ -364,6 +364,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [musicMoodFilter, setMusicMoodFilter] = useState<string>('Todas');
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const [editorTab, setEditorTab] = useState<'arte' | 'estilo' | 'musica' | 'ajustes'>('arte');
+  const [showSafeZone, setShowSafeZone] = useState(false);
 
   const allMoods = ['Todas', ...Array.from(new Set(MUSIC_GALLERY.map((t) => t.mood)))];
   const filteredTracks =
@@ -906,7 +907,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         >
           <div className="w-full max-w-[400px] sm:max-w-[420px] rounded-[34px] p-2.5 bg-[#0c0c11] border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)] transition-all duration-300">
             <div
-              className="rounded-[26px] overflow-hidden bg-black transition-all duration-300"
+              className="relative rounded-[26px] overflow-hidden bg-black transition-all duration-300"
               style={{
                 aspectRatio: `${appliedConfig.width} / ${appliedConfig.height}`,
               }}
@@ -954,13 +955,62 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 loop
                 acknowledgeRemotionLicense
               />
+
+              {/* Guia opcional de Área Segura do Reels / TikTok (somente no preview — NÃO sai no vídeo!) */}
+              {showSafeZone && (() => {
+                const isStories = appliedConfig.height > 1500;
+                const topPct = isStories ? 11.5 : 8;
+                const bottomPct = isStories ? 16.7 : 10;
+                const sidePct = 7.7;
+                return (
+                  <div className="pointer-events-none absolute inset-0 z-20">
+                    <div
+                      className="absolute inset-x-0 top-0 bg-rose-500/20 border-b border-dashed border-rose-400/80 flex items-end justify-center pb-1"
+                      style={{ height: `${topPct}%` }}
+                    >
+                      <span className="text-[9px] font-bold uppercase tracking-wider text-rose-200 bg-black/60 px-1.5 py-0.5 rounded">
+                        Topo do app
+                      </span>
+                    </div>
+                    <div
+                      className="absolute inset-x-0 bottom-0 bg-rose-500/20 border-t border-dashed border-rose-400/80 flex items-start justify-center pt-1"
+                      style={{ height: `${bottomPct}%` }}
+                    >
+                      <span className="text-[9px] font-bold uppercase tracking-wider text-rose-200 bg-black/60 px-1.5 py-0.5 rounded">
+                        Legenda / botões
+                      </span>
+                    </div>
+                    <div
+                      className="absolute inset-y-0 left-0 bg-amber-400/10 border-r border-dashed border-amber-300/60"
+                      style={{ width: `${sidePct}%`, top: `${topPct}%`, bottom: `${bottomPct}%` }}
+                    />
+                    <div
+                      className="absolute inset-y-0 right-0 bg-amber-400/15 border-l border-dashed border-amber-300/70"
+                      style={{ width: `${isStories ? 11 : sidePct}%`, top: `${topPct}%`, bottom: `${bottomPct}%` }}
+                    />
+                  </div>
+                );
+              })()}
             </div>
-            <div className="mt-2.5 px-2 flex items-center justify-between text-[11px] font-semibold text-zinc-400">
-              <span>
-                {appliedConfig.width === 1080 && appliedConfig.height === 1350
-                  ? 'Feed (4:5)'
-                  : 'Stories / Reels (9:16)'}
-              </span>
+            <div className="mt-2.5 px-2 flex items-center justify-between gap-2 text-[11px] font-semibold text-zinc-400">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="truncate">
+                  {appliedConfig.width === 1080 && appliedConfig.height === 1350
+                    ? 'Feed (4:5)'
+                    : 'Stories / Reels (9:16)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowSafeZone((v) => !v)}
+                  className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all ${
+                    showSafeZone
+                      ? 'bg-rose-500/20 border-rose-400/50 text-rose-300'
+                      : 'bg-white/[0.05] border-white/10 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Área segura
+                </button>
+              </div>
               {hasPendingChanges ? (
                 <span className="text-orange-400 inline-flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse" />
@@ -1264,13 +1314,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   Estilo da animação
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  {Object.values(ANIMATION_PRESETS).map((p) => {
+                  {Object.values(ANIMATION_PRESETS).map((p, idx, arr) => {
                     const active = (config.preset || 'impact') === p.id;
+                    const isLastOdd = arr.length % 2 === 1 && idx === arr.length - 1;
                     return (
                       <button
                         key={p.id}
                         onClick={() => setConfig({ ...config, preset: p.id as AnimationPreset })}
                         className={`p-3 rounded-2xl text-left border transition-all ${
+                          isLastOdd ? 'col-span-2' : ''
+                        } ${
                           active
                             ? 'bg-orange-500 text-black border-orange-400 shadow-[0_0_20px_rgba(249,115,22,0.3)]'
                             : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25'
@@ -1610,8 +1663,26 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
               <label className="flex items-center justify-between gap-3 pt-3 border-t border-white/[0.08] cursor-pointer">
                 <div>
+                  <span className="text-xs font-bold text-white block">Efeitos sonoros nos cortes</span>
+                  <span className="text-[11px] text-zinc-500">Whoosh, impacto e pop sincronizados</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={config.sfxEnabled !== false}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      sfxEnabled: e.target.checked,
+                    })
+                  }
+                  className="w-5 h-5 accent-orange-500 rounded"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 pt-3 border-t border-white/[0.08] cursor-pointer">
+                <div>
                   <span className="text-xs font-bold text-white block">Movimento suave</span>
-                  <span className="text-[11px] text-zinc-500">Mais fluido nas transições</span>
+                  <span className="text-[11px] text-zinc-500">Ativo no computador (leve no celular)</span>
                 </div>
                 <input
                   type="checkbox"
