@@ -31,6 +31,8 @@ export interface PresetConfig {
   heroStaggerSec: number;
   /** Marcas de registro e grade fina estilo pôster editorial suíço */
   editorialMarks?: boolean;
+  /** Flash cut branco + abertura de lineup do centro para fora (estilo After Effects Festival) */
+  festivalFlash?: boolean;
 }
 
 export const ANIMATION_PRESETS: Record<AnimationPreset, PresetConfig> = {
@@ -73,6 +75,27 @@ export const ANIMATION_PRESETS: Record<AnimationPreset, PresetConfig> = {
     bgZoomFrom: 1.14,
     heroScaleFrom: 0.88,
     heroStaggerSec: 0.1,
+  },
+  festival: {
+    id: 'festival',
+    label: 'Festival / Show',
+    tagline: 'Flash branco, zoom e lineup abrindo',
+    titleSpring: { damping: 10, stiffness: 185, mass: 0.72 },
+    shakeAmp: 6,
+    punchScale: 1.045,
+    titleFlash: 0.36,
+    beatPulseScale: 0.024,
+    beatPulseGlow: 0.16,
+    vignette: 0.38,
+    particles: false,
+    particleColor: 'rgba(96, 165, 250, 0.75)',
+    grainOpacity: 0,
+    sweepOpacity: 0.32,
+    entryBlur: 6,
+    bgZoomFrom: 1.14,
+    heroScaleFrom: 1.12,
+    heroStaggerSec: 0.2,
+    festivalFlash: true,
   },
   luxury: {
     id: 'luxury',

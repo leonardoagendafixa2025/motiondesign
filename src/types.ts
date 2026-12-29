@@ -1,6 +1,6 @@
 export type LayerRole = 'background' | 'ornament' | 'hero' | 'title' | 'info';
 
-export type AnimationPreset = 'impact' | 'beat' | 'luxury' | 'editorial' | 'clean';
+export type AnimationPreset = 'impact' | 'beat' | 'festival' | 'luxury' | 'editorial' | 'clean';
 
 export type OverlayEffect =
   | 'none'

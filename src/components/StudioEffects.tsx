@@ -222,6 +222,40 @@ export const StudioEffects: React.FC<StudioEffectsProps> = ({
         />
       ) : null}
 
+      {/* Halo lateral de palco pulsando na batida (Festival / Show — gradiente puro, zero blur!) */}
+      {preset.festivalFlash && activeFactor > 0.02 ? (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              top: '8%',
+              left: '-18%',
+              width: '55%',
+              height: '72%',
+              background:
+                'radial-gradient(circle, rgba(56,189,248,0.28) 0%, rgba(59,130,246,0.08) 42%, transparent 72%)',
+              opacity: activeFactor * (0.55 + beatGlowIntensity * 2.2),
+              mixBlendMode: liteMode ? undefined : 'screen',
+              pointerEvents: 'none',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: '8%',
+              right: '-18%',
+              width: '55%',
+              height: '72%',
+              background:
+                'radial-gradient(circle, rgba(168,85,247,0.28) 0%, rgba(59,130,246,0.08) 42%, transparent 72%)',
+              opacity: activeFactor * (0.55 + beatGlowIntensity * 2.2),
+              mixBlendMode: liteMode ? undefined : 'screen',
+              pointerEvents: 'none',
+            }}
+          />
+        </>
+      ) : null}
+
       {/* Marcas de registro e grade fina (estilo pôster editorial suíço — zero blur!) */}
       {preset.editorialMarks && activeFactor > 0.02 ? (
         <div

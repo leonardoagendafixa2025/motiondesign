@@ -348,12 +348,41 @@ export const LayerRenderer: React.FC<LayerRendererProps> = ({
     );
   }
 
-  // 5. INFORMAÇÕES: cada texto entra com direção alternada + mola + foco nítido
+  // 5. INFORMAÇÕES: abertura "do centro para fora" no modo Festival / Show, ou direção alternada nos demais
   const spr = spring({
     frame: Math.max(0, localFrame),
     fps,
-    config: { damping: preset.id === 'luxury' ? 19 : 15, stiffness: 145, mass: 0.75 },
+    config: {
+      damping: preset.festivalFlash ? 18 : preset.id === 'luxury' ? 19 : 15,
+      stiffness: preset.festivalFlash ? 175 : 145,
+      mass: 0.75,
+    },
   });
+
+  if (preset.festivalFlash) {
+    const wipePct = interpolate(spr, [0, 1], [50, 0], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    const op = interpolate(localFrame, [0, 5], [0, maxOpacity], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    const sc = interpolate(spr, [0, 1], [0.97, 1.0]);
+    return (
+      <div
+        style={{
+          ...boxStyle,
+          opacity: op,
+          clipPath: `inset(0% ${wipePct}% 0% ${wipePct}%)`,
+          transform: `scale(${sc})`,
+        }}
+      >
+        <Img src={resolveAssetSrc(layer.src)} style={imgStyle} />
+      </div>
+    );
+  }
+
   const sideBias =
     preset.id === 'clean'
       ? 0

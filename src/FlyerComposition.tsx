@@ -184,6 +184,25 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
         })
       : 0;
 
+  // Flash Cut branco estilo After Effects nos cortes do modo Festival / Show
+  const festivalFlashBurst = (cutFrame: number, peak = 0.88, decay = 11): number => {
+    const dt = frame - cutFrame;
+    if (dt < -1 || dt > decay) return 0;
+    return dt <= 0
+      ? interpolate(dt, [-1, 0], [0, peak], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
+      : peak * Math.exp(-dt * 0.34);
+  };
+  const whiteFlashOpacity = preset.festivalFlash
+    ? Math.min(
+        0.92,
+        Math.max(
+          timeline.hasRole.hero ? festivalFlashBurst(timeline.hero.startFrame, 0.72, 10) : 0,
+          timeline.hasRole.title ? festivalFlashBurst(timeline.title.startFrame + 2, 0.85, 11) : 0,
+          festivalFlashBurst(timeline.assemble.startFrame, 0.9, 13)
+        )
+      )
+    : 0;
+
   const fadeOutFrames = Math.round((config.audio.fadeOutSec ?? 1.2) * fps);
   const audioVolume = (f: number) => {
     const base = config.audio.volume ?? 0.85;
@@ -354,6 +373,21 @@ export const FlyerComposition: React.FC<{ config: FlyerConfig }> = ({
               opacity: titleFlashOpacity,
               mixBlendMode: 'screen',
               zIndex: 50,
+            }}
+          />
+        ) : null}
+
+        {/* Flash Cut branco estilo After Effects (Festival / Show) */}
+        {whiteFlashOpacity > 0.01 ? (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              background:
+                'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.98), rgba(210,235,255,0.92) 55%, rgba(180,215,255,0.75) 100%)',
+              opacity: whiteFlashOpacity,
+              zIndex: 70,
             }}
           />
         ) : null}

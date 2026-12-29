@@ -261,11 +261,25 @@ export const renderVideoInBrowser = async (
             ctx.restore();
             continue;
           }
-          const side =
-            preset.id === 'clean' ? 0 : idxInRole % 2 === 0 ? -14 : 14;
-          ctx.globalAlpha = clamp01(p * 1.15);
-          ctx.translate((1 - p) * side, (1 - p) * 40);
-          drawFitted(ctx, img, 0, 0, W, H, fitMode);
+          if (preset.festivalFlash) {
+            // Abertura do centro para fora (estilo lineup do After Effects!)
+            const halfW = (W / 2) * p;
+            ctx.globalAlpha = clamp01(p * 2.2);
+            ctx.beginPath();
+            ctx.rect(W / 2 - halfW, 0, halfW * 2, H);
+            ctx.clip();
+            const sc = 0.97 + 0.03 * p;
+            ctx.translate(cx, cy);
+            ctx.scale(sc, sc);
+            ctx.translate(-cx, -cy);
+            drawFitted(ctx, img, 0, 0, W, H, fitMode);
+          } else {
+            const side =
+              preset.id === 'clean' ? 0 : idxInRole % 2 === 0 ? -14 : 14;
+            ctx.globalAlpha = clamp01(p * 1.15);
+            ctx.translate((1 - p) * side, (1 - p) * 40);
+            drawFitted(ctx, img, 0, 0, W, H, fitMode);
+          }
         }
 
         ctx.restore();
@@ -297,6 +311,46 @@ export const renderVideoInBrowser = async (
       ctx.fillStyle = 'rgba(255,205,140,0.85)';
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
+    }
+
+    // Halo lateral de palco + Flash Cut branco (Festival / Show)
+    if (preset.festivalFlash) {
+      if (activeFactor > 0.02) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = activeFactor * (0.55 + beatGlow * 2.2);
+        const lg = ctx.createRadialGradient(0, H * 0.42, 0, 0, H * 0.42, W * 0.55);
+        lg.addColorStop(0, 'rgba(56,189,248,0.28)');
+        lg.addColorStop(1, 'rgba(59,130,246,0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, W, H);
+        const rg = ctx.createRadialGradient(W, H * 0.42, 0, W, H * 0.42, W * 0.55);
+        rg.addColorStop(0, 'rgba(168,85,247,0.28)');
+        rg.addColorStop(1, 'rgba(59,130,246,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      const burst = (cut: number, peak: number, decay: number) => {
+        const dt = frame - cut;
+        if (dt < -1 || dt > decay) return 0;
+        return dt <= 0 ? (dt + 1) * peak : peak * Math.exp(-dt * 0.34);
+      };
+      const wFlash = Math.min(
+        0.92,
+        Math.max(
+          timeline.hasRole.hero ? burst(timeline.hero.startFrame, 0.72, 10) : 0,
+          timeline.hasRole.title ? burst(timeline.title.startFrame + 2, 0.85, 11) : 0,
+          burst(timeline.assemble.startFrame, 0.9, 13)
+        )
+      );
+      if (wFlash > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = wFlash;
+        ctx.fillStyle = '#e8f4ff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
     }
 
     // Vinheta cinematográfica
